@@ -117,7 +117,7 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="form-stack">
             <label htmlFor="identifier">
-              {role === "alumni" ? "Roll number or email" : "Admin email / username"}
+              {role === "alumni" ? "Roll number or email" : "Admin username"}
             </label>
             <input
               id="identifier"
@@ -125,7 +125,7 @@ export default function Login() {
               value={identifier}
               onChange={(event) => setIdentifier(event.target.value)}
               placeholder={role === "alumni" ? "e.g. 97MW01" : "admin"}
-              required
+              required={role === "alumni"}
             />
 
             {role === "alumni" && (
@@ -150,7 +150,7 @@ export default function Login() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder={role === "admin" ? "Enter admin password" : "Default password is your roll number"}
-              required
+              required={role === "alumni"}
             />
             {role === "alumni" && (
               <small style={{ color: "#64748b", marginTop: "-6px", marginBottom: "8px", display: "block", fontSize: "0.8rem" }}>

@@ -7,7 +7,7 @@ const { spawn } = require("child_process");
 
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
-const { db, pool, initializeDatabase, verifyPassword } = require("./database");
+const { db, pool, initializeDatabase, verifyPassword, getDatabaseMode } = require("./database");
 const newGraduatesRouter = require("./routes/newGraduates");
 
 const app = express();
@@ -26,6 +26,12 @@ function isAllowedOrigin(origin) {
   } catch {
     return false;
   }
+}
+
+function isLoopbackAddress(address) {
+  return address === "::1"
+    || address === "127.0.0.1"
+    || address === "::ffff:127.0.0.1";
 }
 
 if (process.env.NODE_ENV === "production"
@@ -64,14 +70,49 @@ app.use((req, res, next) => {
   }
   next();
 });
+const postgresSessionStore = new PgSession({
+  pool,
+  tableName: "user_sessions",
+  createTableIfMissing: true,
+});
+const memorySessionStore = new session.MemoryStore();
+
+class HybridSessionStore extends session.Store {
+  get(sid, callback) {
+    (getDatabaseMode() === "sqlite" ? memorySessionStore : postgresSessionStore).get(sid, callback);
+  }
+  set(sid, sessionData, callback) {
+    (getDatabaseMode() === "sqlite" ? memorySessionStore : postgresSessionStore).set(sid, sessionData, callback);
+  }
+  destroy(sid, callback) {
+    (getDatabaseMode() === "sqlite" ? memorySessionStore : postgresSessionStore).destroy(sid, callback);
+  }
+  touch(sid, sessionData, callback) {
+    const store = getDatabaseMode() === "sqlite" ? memorySessionStore : postgresSessionStore;
+    if (store.touch) return store.touch(sid, sessionData, callback);
+    callback();
+  }
+  all(callback) {
+    const store = getDatabaseMode() === "sqlite" ? memorySessionStore : postgresSessionStore;
+    if (store.all) return store.all(callback);
+    callback(null, []);
+  }
+  clear(callback) {
+    const store = getDatabaseMode() === "sqlite" ? memorySessionStore : postgresSessionStore;
+    if (store.clear) return store.clear(callback);
+    callback();
+  }
+  length(callback) {
+    const store = getDatabaseMode() === "sqlite" ? memorySessionStore : postgresSessionStore;
+    if (store.length) return store.length(callback);
+    callback(null, 0);
+  }
+}
+
 app.use(session({
   name: "almatracc.sid",
   secret: sessionSecret || "development-only-session-secret",
-  store: new PgSession({
-    pool,
-    tableName: "user_sessions",
-    createTableIfMissing: true,
-  }),
+  store: new HybridSessionStore(),
   resave: false,
   saveUninitialized: false,
   cookie: sessionCookie,
@@ -117,11 +158,20 @@ function saveSession(req) {
 
 // 1. Health check
 app.get("/api/health", async (req, res) => {
+  if (getDatabaseMode() !== "postgres") {
+    return res.status(503).json({
+      status: "error",
+      database: getDatabaseMode(),
+      message: "PostgreSQL is unavailable.",
+    });
+  }
+
   try {
     const { total } = await db.prepare("SELECT COUNT(*)::int AS total FROM alumni").get();
     res.json({ status: "ok", alumni: total, database: "postgres" });
   } catch (err) {
-    res.status(500).json({ status: "error", message: err.message });
+    console.error("Health check could not reach PostgreSQL:", err);
+    res.status(503).json({ status: "error", database: "postgres", message: "Database unavailable." });
   }
 });
 
@@ -349,6 +399,21 @@ app.post("/api/auth/login", async (req, res) => {
     if (role === "admin") {
       const username = (identifier || "").trim();
       const adminPass = (password || "").trim();
+      const localAdminBypass = process.env.NODE_ENV !== "production"
+        && process.env.ALLOW_INSECURE_ADMIN_LOGIN === "true"
+        && isLoopbackAddress(req.socket.remoteAddress);
+
+      if (localAdminBypass) {
+        await regenerateSession(req);
+        req.session.user = {
+          role: "admin",
+          name: "Local Development Administrator",
+          username: username || "admin",
+        };
+        await saveSession(req);
+        return res.json({ success: true, role: "admin", user: req.session.user });
+      }
+
       if (!username) {
         return res.status(400).json({ success: false, error: "Admin username is required." });
       }
@@ -574,7 +639,7 @@ app.post("/api/admin/enrich", requireAdmin, (req, res) => {
     }
   };
 
-  send("info", `🚀 Starting enrichment — limit: ${limit}${year !== null ? `, batch: ${year}` : ""}`);
+  send("info", `[INFO] Starting enrichment - limit: ${limit}${year !== null ? `, batch: ${year}` : ""}`);
 
   const env = {
     ...process.env,
@@ -611,10 +676,10 @@ app.post("/api/admin/enrich", requireAdmin, (req, res) => {
     if (stderrBuffer) send("err", stderrBuffer);
 
     if (code === 0) {
-      send("done", "✅ Enrichment finished successfully (exit 0)");
+      send("done", "[DONE] Enrichment finished successfully (exit 0)");
     } else {
       const result = code === null ? `signal ${signal}` : `exit ${code}`;
-      send("err", `Enrichment failed (${result})`);
+      send("err", `[ERROR] Enrichment failed (${result})`);
     }
     if (!res.destroyed) res.end();
   });

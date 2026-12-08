@@ -57,6 +57,12 @@ one-way scrypt hash, not plain text. Do not use `admin123` for a public
 production deployment: set a unique, strong `ADMIN_PASSWORD` before creating
 the production admin account.
 
+For local UI development only, you can allow any admin login values by adding
+`ALLOW_INSECURE_ADMIN_LOGIN=true` to `backend/.env`. This bypass is limited to
+requests coming from the local machine and is disabled in production. Never
+enable it for a deployed server. Remove the setting to restore normal admin
+username and password checks.
+
 For production, also set a long, random `SESSION_SECRET`
 and `FRONTEND_ORIGIN` to the deployed frontend's exact origin. Keep these values
 private; `.env` files are ignored by Git. The API creates its alumni and
@@ -66,6 +72,19 @@ no login state is stored in browser `localStorage`.
 For a frontend and API deployed on different sites, set
 `SESSION_COOKIE_SAME_SITE=none` and serve both over HTTPS. For local development
 or deployments on the same site, keep `SESSION_COOKIE_SAME_SITE=lax`.
+
+### Monitor the API and database
+
+The public `GET /api/health` endpoint returns HTTP 200 only when the API can
+query PostgreSQL. If the API has fallen back to local SQLite or cannot reach
+PostgreSQL, it returns HTTP 503 so an uptime monitor can alert you.
+
+To monitor it with UptimeRobot or a similar service, create an HTTP(S) monitor
+for `https://<your-api-host>/api/health`, set the expected status to HTTP 200,
+and choose a regular check interval (for example, 5 minutes). This can generate
+database activity and may help avoid inactivity-based pausing, but it is not a
+guarantee; use a Supabase plan without automatic pausing if uninterrupted
+availability is required.
 
 The included SQLite database is only an optional, one-time migration source; it
 is not used by the running API. The migration reads that local source file and
@@ -150,7 +169,7 @@ npm run dev
 * Features:
   - **Landing Page (`/`)**: Community hero and live statistics from PostgreSQL.
   - **Login (`/login`)**: Role switcher between Alumni and Administrator.
-  - **Admin Dashboard (`/admin`)**: Directory of 1,319 alumni records, live batch and employment statistics, real-time search & filters, details modal, and CSV export.
+  - **Admin Dashboard (`/admin`)**: Directory of alumni records, live batch and employment statistics, real-time search & filters, details modal, CSV export, and LinkedIn enrichment ordered by roll number with per-profile results.
   - **Alumni Dashboard (`/alumni`)**: Profile management with live database edits and updates.
 
 ---

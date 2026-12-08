@@ -1,6 +1,9 @@
 const { Pool } = require("pg");
 const { promisify } = require("util");
 const { randomBytes, scrypt, timingSafeEqual } = require("crypto");
+const fs = require("fs");
+const path = require("path");
+const { DatabaseSync } = require("node:sqlite");
 
 const scryptAsync = promisify(scrypt);
 
@@ -26,7 +29,58 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL must be set to connect to PostgreSQL.");
 }
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const postgresPool = new Pool({ connectionString: process.env.DATABASE_URL });
+let activePool = postgresPool;
+let databaseMode = "postgres";
+let sqliteDb = null;
+
+function toSqliteSql(sql) {
+  let result = sql.replace(/\$(\d+)/g, "?");
+  result = result.replace(/::int\b/gi, "");
+  result = result.replace(/::text\b/gi, "");
+  result = result.replace(/\bILIKE\b/gi, "LIKE");
+  result = result.replace(/\bSERIAL PRIMARY KEY\b/gi, "INTEGER PRIMARY KEY AUTOINCREMENT");
+  result = result.replace(/\bCURRENT_TIMESTAMP\b/g, "CURRENT_TIMESTAMP");
+  return result;
+}
+
+async function sqliteQuery(sql, params = []) {
+  let sqliteSql = toSqliteSql(sql);
+  if (sqliteSql.includes("LEFT JOIN LATERAL")) {
+    sqliteSql = sqliteSql.replace(
+      /\s*LEFT JOIN LATERAL \([\s\S]*?\) a ON TRUE\s*/i,
+      " LEFT JOIN alumni a ON UPPER(a.roll_number) = UPPER(i.roll_number)\n"
+    );
+  }
+  const statement = sqliteDb.prepare(sqliteSql);
+  const isSelect = /^\s*(SELECT|WITH|PRAGMA)\b/i.test(sqliteSql);
+  if (isSelect) {
+    const rows = statement.all(...params);
+    return { rows };
+  }
+  const result = statement.run(...params);
+  return { rows: [], rowCount: result.changes };
+}
+
+const pool = {
+  async query(sql, params) {
+    if (databaseMode === "sqlite") return sqliteQuery(sql, params);
+    return postgresPool.query(sql, params);
+  },
+  async connect() {
+    if (databaseMode === "sqlite") {
+      return {
+        query: (sql, params) => sqliteQuery(sql, params),
+        release() {},
+      };
+    }
+    return postgresPool.connect();
+  },
+  async end() {
+    if (databaseMode === "sqlite") return;
+    return postgresPool.end();
+  },
+};
 
 const db = {
   prepare(sql) {
@@ -41,7 +95,8 @@ const db = {
 };
 
 async function initializeDatabase() {
-  await pool.query(`
+  try {
+    await postgresPool.query(`
     CREATE TABLE IF NOT EXISTS alumni (
       id SERIAL PRIMARY KEY,
       roll_number TEXT UNIQUE NOT NULL,
@@ -116,6 +171,46 @@ async function initializeDatabase() {
   }
 
   console.log("Connected to PostgreSQL and verified database schema.");
+  } catch (error) {
+    const sqlitePath = path.join(__dirname, "almatracc.db");
+    if (!fs.existsSync(sqlitePath)) {
+      throw error;
+    }
+    sqliteDb = new DatabaseSync(sqlitePath);
+    databaseMode = "sqlite";
+    sqliteDb.exec(`
+      CREATE TABLE IF NOT EXISTS admin_users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS user_sessions (
+        sid TEXT PRIMARY KEY,
+        sess TEXT NOT NULL,
+        expire INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_sessions_expire ON user_sessions(expire);
+    `);
+    const adminCount = sqliteDb.prepare("SELECT COUNT(*) AS count FROM admin_users").get();
+    if (Number(adminCount.count) === 0) {
+      const username = process.env.ADMIN_USERNAME || "admin";
+      const password = process.env.ADMIN_PASSWORD || "admin123";
+      await sqliteDb.prepare(
+        "INSERT INTO admin_users (username, password_hash) VALUES (?, ?)"
+      ).run(username, await hashPassword(password));
+      console.log(`Created local fallback admin account '${username}'.`);
+    }
+    console.warn(`PostgreSQL unavailable (${error.code || error.message}); using local SQLite fallback.`);
+    console.log("Connected to SQLite fallback and verified database tables.");
+  }
 }
 
-module.exports = { db, pool, initializeDatabase, hashPassword, verifyPassword };
+module.exports = {
+  db,
+  pool,
+  initializeDatabase,
+  hashPassword,
+  verifyPassword,
+  getDatabaseMode: () => databaseMode,
+};

@@ -22,6 +22,14 @@ import LogoutButton from "../components/LogoutButton";
 import NewGraduateIntake from "../components/NewGraduateIntake";
 import BrandLogo from "../components/BrandLogo";
 
+const ENRICH_RESULT_LABELS = {
+  OK: "Enriched",
+  ERR: "Failed",
+  "NOT FOUND": "Not found",
+  "NO DATA": "No data returned",
+  SKIPPED: "Skipped",
+};
+
 export default function AdminDashboard() {
   const [alumni, setAlumni] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +49,7 @@ export default function AdminDashboard() {
   const [enrichBatch, setEnrichBatch] = useState("all");
   const [enrichRunning, setEnrichRunning] = useState(false);
   const [enrichLogs, setEnrichLogs] = useState([]);
+  const [enrichResults, setEnrichResults] = useState([]);
   const enrichAbortRef = useRef(null);
   const enrichLogEndRef = useRef(null);
 
@@ -51,6 +60,7 @@ export default function AdminDashboard() {
       return;
     }
     setEnrichLogs([]);
+    setEnrichResults([]);
     setEnrichRunning(true);
     const controller = new AbortController();
     enrichAbortRef.current = controller;
@@ -82,6 +92,15 @@ export default function AdminDashboard() {
         try {
           const msg = JSON.parse(line.slice(6));
           setEnrichLogs((prev) => [...prev, msg]);
+          const resultMatch = msg.text.match(
+            /^\s*\[(OK|ERR|NOT FOUND|NO DATA|SKIPPED)\]\s+([^:]+):/
+          );
+          if (resultMatch) {
+            setEnrichResults((prev) => [
+              ...prev,
+              { rollNumber: resultMatch[2].trim(), status: resultMatch[1] },
+            ]);
+          }
           setTimeout(() => enrichLogEndRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
         } catch (err) {
           setEnrichLogs((prev) => [...prev, {
@@ -105,7 +124,7 @@ export default function AdminDashboard() {
       if (err.name !== "AbortError") {
         setEnrichLogs((prev) => [...prev, { type: "err", text: "Connection error: " + err.message }]);
       } else {
-        setEnrichLogs((prev) => [...prev, { type: "info", text: "⛔ Aborted by admin." }]);
+        setEnrichLogs((prev) => [...prev, { type: "info", text: "[ABORTED] Enrichment stopped by admin." }]);
       }
     } finally {
       setEnrichRunning(false);
@@ -437,6 +456,24 @@ export default function AdminDashboard() {
             </small>
 
             {/* Live log output */}
+            {enrichResults.length > 0 && (
+              <div className="enrich-results">
+                <div className="enrich-results-heading">
+                  <strong>Profile results</strong>
+                  <span>{enrichResults.length} processed</span>
+                </div>
+                <ul role="log" aria-label="Enrichment results">
+                  {enrichResults.map((result, index) => (
+                    <li key={`${result.rollNumber}-${index}`}>
+                      <code>{result.rollNumber}</code>
+                      <span className={`enrich-result-status is-${result.status.toLowerCase().replace(/\s+/g, "-")}`}>
+                        {ENRICH_RESULT_LABELS[result.status]}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {enrichLogs.length > 0 && (
               <div style={{
                 background: "#0f172a",
@@ -720,87 +757,99 @@ export default function AdminDashboard() {
                   ×
                 </button>
               </div>
-              <div className="profile-heading">
+              <div className="detail-profile">
                 <div className="profile-avatar">
                   {selectedAlumni.name.charAt(0)}
                 </div>
-                <div>
+                <div className="detail-profile-copy">
                   <h3>{selectedAlumni.name}</h3>
-                  <p>Class of {selectedAlumni.year} · {selectedAlumni.branch}</p>
+                  <p>
+                    <span>Class of {selectedAlumni.year}</span>
+                    <span className="detail-profile-separator" aria-hidden="true">·</span>
+                    <span>{selectedAlumni.branch}</span>
+                  </p>
+                  <span className="detail-roll-badge">
+                    Roll number <code>{selectedAlumni.roll}</code>
+                  </span>
                 </div>
               </div>
-              <dl className="detail-list">
-                <div>
-                  <dt>Roll number</dt>
-                  <dd><code>{selectedAlumni.roll}</code></dd>
-                </div>
-                <div>
-                  <dt>Designation</dt>
-                  <dd>{selectedAlumni.title}</dd>
-                </div>
-                <div>
-                  <dt>Company</dt>
-                  <dd>{selectedAlumni.company}</dd>
-                </div>
-                <div>
-                  <dt>Location</dt>
-                  <dd>{selectedAlumni.city}</dd>
-                </div>
-                <div>
-                  <dt>Email</dt>
-                  <dd>{selectedAlumni.email}</dd>
-                </div>
-                <div>
-                  <dt>LinkedIn</dt>
-                  <dd>
-                    {selectedAlumni.linkedin_url ? (
-                      <a
-                        href={selectedAlumni.linkedin_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ color: "#2563eb", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                      >
-                        <FaLinkedin /> Open profile
-                      </a>
-                    ) : (
-                      "Not provided"
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              <button
-                type="button"
-                className="button button-outline full-width"
-                style={{ marginBottom: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}
-                onClick={async () => {
-                  if (window.confirm(`Reset password for ${selectedAlumni.name} (${selectedAlumni.roll}) back to their roll number?`)) {
-                    try {
-                      const res = await apiFetch("/api/admin/reset-password", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ rollNumber: selectedAlumni.roll }),
-                      });
-                      const data = await res.json();
-                      if (res.ok && data.success) {
-                        alert(data.message);
-                      } else {
-                        alert(data.error || "Failed to reset password.");
+              <section className="detail-section" aria-labelledby="detail-professional-title">
+                <h3 id="detail-professional-title">Professional details</h3>
+                <dl className="detail-list">
+                  <div>
+                    <dt>Designation</dt>
+                    <dd>{selectedAlumni.title}</dd>
+                  </div>
+                  <div>
+                    <dt>Company</dt>
+                    <dd>{selectedAlumni.company}</dd>
+                  </div>
+                  <div>
+                    <dt>Location</dt>
+                    <dd>{selectedAlumni.city}</dd>
+                  </div>
+                </dl>
+              </section>
+              <section className="detail-section" aria-labelledby="detail-contact-title">
+                <h3 id="detail-contact-title">Contact details</h3>
+                <dl className="detail-list">
+                  <div>
+                    <dt>Email</dt>
+                    <dd>{selectedAlumni.email}</dd>
+                  </div>
+                  <div>
+                    <dt>LinkedIn</dt>
+                    <dd>
+                      {selectedAlumni.linkedin_url ? (
+                        <a
+                          className="detail-link"
+                          href={selectedAlumni.linkedin_url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <FaLinkedin /> Open profile
+                        </a>
+                      ) : (
+                        "Not provided"
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+              <div className="detail-actions">
+                <button
+                  type="button"
+                  className="button button-outline full-width"
+                  onClick={async () => {
+                    if (window.confirm(`Reset password for ${selectedAlumni.name} (${selectedAlumni.roll}) back to their roll number?`)) {
+                      try {
+                        const res = await apiFetch("/api/admin/reset-password", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ rollNumber: selectedAlumni.roll }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                          alert(data.message);
+                        } else {
+                          alert(data.error || "Failed to reset password.");
+                        }
+                      } catch {
+                        alert("Failed to connect to backend server.");
                       }
-                    } catch {
-                      alert("Failed to connect to backend server.");
                     }
-                  }
-                }}
-              >
-                <FaKey /> Reset Password to Roll Number
-              </button>
-              <button
-                type="button"
-                className="button button-primary full-width"
-                onClick={() => setSelectedAlumni(null)}
-              >
-                Close details
-              </button>
+                  }}
+                >
+                  <FaKey /> Reset Password to Roll Number
+                </button>
+                <button
+                  type="button"
+                  className="button button-primary full-width"
+                  onClick={() => setSelectedAlumni(null)}
+                >
+                  Close details
+                </button>
+              </div>
             </section>
           </div>
         )}

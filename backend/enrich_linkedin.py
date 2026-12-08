@@ -89,14 +89,15 @@ with engine.begin() as c:
           AND COALESCE(data_source, '') NOT IN ('self_edit','event_checkin')
           AND (last_enriched_at IS NULL OR last_enriched_at < :cutoff)
           {year_filter}
-        ORDER BY last_enriched_at IS NOT NULL, last_enriched_at
+        ORDER BY UPPER(roll_number) ASC, id ASC
         LIMIT :n"""), params).fetchall()
 
 log(f"{len(todo)} profiles to enrich")
 ok = 0
 fail = 0
 
-for alumni_id, roll_number, url in todo:
+for index, (alumni_id, roll_number, url) in enumerate(todo, start=1):
+    log(f"[{index}/{len(todo)}] Processing {roll_number}")
     try:
         p = fetch_profile(url)
     except SystemExit as e:

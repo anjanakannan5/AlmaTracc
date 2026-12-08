@@ -1300,6 +1300,74 @@ p {
   line-height: 1.7;
 }
 
+.enrich-results {
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid #D9E1EB;
+  border-radius: 6px;
+  background: white;
+}
+
+.enrich-results-heading {
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--navy);
+  background: #F7F8FA;
+  font-size: 12px;
+}
+
+.enrich-results-heading span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.enrich-results ul {
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.enrich-results li {
+  min-height: 37px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #EEF0F3;
+  font-size: 11px;
+}
+
+.enrich-results li code {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.enrich-result-status {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.enrich-result-status.is-ok {
+  color: #16803C;
+}
+
+.enrich-result-status.is-err,
+.enrich-result-status.is-not-found,
+.enrich-result-status.is-no-data {
+  color: #B42318;
+}
+
+.enrich-result-status.is-skipped {
+  color: #8A6A17;
+}
+
 /* Alumni detail modal */
 
 .modal-backdrop {
@@ -1324,11 +1392,82 @@ p {
 }
 
 .detail-modal .section-title-row {
-  margin-bottom: 25px;
+  margin-bottom: 18px;
 }
 
 .detail-modal .section-title-row h2 {
   margin: 0;
+}
+
+.detail-profile {
+  margin-bottom: 18px;
+  padding: 15px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #F7F8FA;
+  border: 1px solid #E5E9EF;
+  border-radius: 6px;
+}
+
+.detail-profile .profile-avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 19px;
+}
+
+.detail-profile-copy {
+  min-width: 0;
+}
+
+.detail-profile-copy h3 {
+  margin: 0 0 5px;
+  font-size: 16px;
+}
+
+.detail-profile-copy p {
+  margin: 0 0 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: #536174;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.detail-profile-separator {
+  color: #A0A8B2;
+}
+
+.detail-roll-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.detail-roll-badge code {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.detail-section {
+  margin-top: 14px;
+  padding: 14px 16px 3px;
+  background: #FCFBF8;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.detail-section h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 .modal-close {
@@ -1347,31 +1486,60 @@ p {
 }
 
 .detail-list {
-  margin: 24px 0;
+  margin: 7px 0 0;
 }
 
 .detail-list > div {
-  padding: 13px 0;
-  display: flex;
-  justify-content: space-between;
+  padding: 11px 0;
+  display: grid;
+  grid-template-columns: minmax(90px, 0.55fr) minmax(0, 1.45fr);
   align-items: flex-start;
-  gap: 15px;
+  gap: 12px;
   border-bottom: 1px solid var(--border);
+}
+
+.detail-list > div:last-child {
+  border-bottom: 0;
 }
 
 .detail-list dt {
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.5;
 }
 
 .detail-list dd {
-  max-width: 60%;
+  min-width: 0;
   margin: 0;
   color: var(--text);
   font-size: 12px;
   font-weight: 600;
-  text-align: right;
+  line-height: 1.5;
+  text-align: left;
   overflow-wrap: anywhere;
+}
+
+.detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #2563EB;
+  font-weight: 600;
+}
+
+.detail-link:hover {
+  color: #1D4ED8;
+  text-decoration: underline;
+}
+
+.detail-actions {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.detail-actions .button {
+  gap: 7px;
 }
 
 /* Account registration and recovery placeholders */
@@ -1645,6 +1813,24 @@ p {
 }
 
 @media (max-width: 480px) {
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .detail-modal {
+    max-height: calc(100vh - 24px);
+    padding: 18px;
+  }
+
+  .detail-profile {
+    padding: 12px;
+  }
+
+  .detail-list > div {
+    grid-template-columns: minmax(76px, 0.5fr) minmax(0, 1.5fr);
+    gap: 9px;
+  }
+
   .hero-actions {
     align-items: flex-start;
     flex-direction: column;
