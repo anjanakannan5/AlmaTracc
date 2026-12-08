@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FaArrowLeft, FaLock, FaInfoCircle } from "react-icons/fa";
+import { FaArrowLeft } from "react-icons/fa";
 import { apiFetch } from "../api";
 import BrandLogo from "../components/BrandLogo";
 
@@ -63,25 +63,17 @@ export default function Login() {
 
       <section className="auth-layout">
         <div className="auth-intro">
-          <span className="eyebrow">WELCOME BACK</span>
+          <span className="eyebrow">AMCS ALUMNI NETWORK</span>
           <h1>Your AMCS community, all in one place.</h1>
           <p>
-            Sign in to manage your alumni profile and keep
-            your professional information up to date.
+            Sign in to view and update your alumni profile.
           </p>
-          <div className="auth-quote">
-            <span className="quote-mark">“</span>
-            <p>
-              The years may take us in different directions.
-              Our roots remain the same.
-            </p>
-          </div>
         </div>
 
         <div className="auth-card">
           <h2>Sign in to AlmaTracc</h2>
           <p className="muted">
-            Choose your portal to continue.
+            Select Alumni or Administrator.
           </p>
 
           <div className="role-switch" aria-label="Select portal">
@@ -121,25 +113,19 @@ export default function Login() {
             </label>
             <input
               id="identifier"
-              type={role === "admin" ? "text" : "text"}
+              type="text"
               value={identifier}
               onChange={(event) => setIdentifier(event.target.value)}
               placeholder={role === "alumni" ? "e.g. 97MW01" : "admin"}
               required={role === "alumni"}
             />
 
-            {role === "alumni" && (
-              <p style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "-6px", display: "flex", alignItems: "center", gap: "6px" }}>
-                <FaInfoCircle /> Example roll numbers: <code>97MW01</code>, <code>97MW02</code>
-              </p>
-            )}
-
             <div className="label-row">
               <label htmlFor="password">Password</label>
               <Link to="/login" className="small-link"
                 onClick={(event) => {
                   event.preventDefault();
-                  window.alert("Password Info: Your default password is your Roll Number (e.g. 97MW01). If you have changed it and forgot it, please contact the administrator.");
+                  window.alert("Your default password is your Roll Number (e.g. 97MW01). If you changed it and forgot it, contact the administrator.");
                 }}>
                 Forgot password?
               </Link>
@@ -153,8 +139,8 @@ export default function Login() {
               required={role === "alumni"}
             />
             {role === "alumni" && (
-              <small style={{ color: "#64748b", marginTop: "-6px", marginBottom: "8px", display: "block", fontSize: "0.8rem" }}>
-                🔑 Default password: Your <strong>Roll Number</strong> (e.g. <code>97MW01</code>). You can change it after logging in.
+              <small style={{ color: "#000000", marginTop: "-4px", marginBottom: "8px", display: "block", fontSize: "0.8rem" }}>
+                Default password is your roll number (e.g. <code>97MW01</code>).
               </small>
             )}
 
@@ -177,11 +163,6 @@ export default function Login() {
               </p>
             </div>
           )}
-
-          <div className="secure-note">
-            <FaLock />
-            <span>Your account information should be kept secure.</span>
-          </div>
         </div>
       </section>
     </main>

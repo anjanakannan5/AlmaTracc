@@ -337,9 +337,6 @@ export default function AdminDashboard() {
           <div>
             <span className="eyebrow">ADMINISTRATION</span>
             <h1>Alumni Directory</h1>
-            <p className="muted">
-              Search and review alumni records across graduating years.
-            </p>
           </div>
           <span
             className="demo-label"
@@ -365,7 +362,6 @@ export default function AdminDashboard() {
             </span>
             <span className="stat-label">Total records</span>
             <strong>{totalCount}</strong>
-            <small>Imported alumni records</small>
           </article>
           <article className="stat-card">
             <span className="stat-icon">
@@ -373,7 +369,6 @@ export default function AdminDashboard() {
             </span>
             <span className="stat-label">Graduating batches</span>
             <strong>{batchCount}</strong>
-            <small>From 2002 to present</small>
           </article>
           <article className="stat-card">
             <span className="stat-icon">
@@ -381,7 +376,6 @@ export default function AdminDashboard() {
             </span>
             <span className="stat-label">Company not provided</span>
             <strong>{missingCompanyCount}</strong>
-            <small>Pending career updates</small>
           </article>
           <article className="stat-card">
             <span className="stat-icon">
@@ -389,7 +383,6 @@ export default function AdminDashboard() {
             </span>
             <span className="stat-label">Registered / Active</span>
             <strong>{registeredCount}</strong>
-            <small>Self-updated profiles</small>
           </article>
         </section>
 
@@ -401,7 +394,7 @@ export default function AdminDashboard() {
             <div>
               <h2>LinkedIn Enrichment</h2>
               <p className="muted">
-                Run the enrichment script against alumni LinkedIn profiles to fetch current role, company &amp; location.
+                Fetch current role, company, and location from alumni LinkedIn profiles.
               </p>
             </div>
           </div>
@@ -449,11 +442,6 @@ export default function AdminDashboard() {
                 {enrichRunning ? <><FaStop /> Abort</> : <><FaPlay /> Run Enrichment</>}
               </button>
             </div>
-
-            <small className="field-hint" style={{ marginBottom: "14px", display: "block" }}>
-              Requires <code>ENRICH_API_KEY</code> env var set on the backend server.
-              Only processes alumni with a LinkedIn URL and a <em>missing</em>, <em>pending</em>, <em>failed</em>, or 180-day-old <em>enriched</em> status. Self-edited profiles are left unchanged.
-            </small>
 
             {/* Live log output */}
             {enrichResults.length > 0 && (
@@ -504,9 +492,9 @@ export default function AdminDashboard() {
         <section className="section-block" id="reset-password" style={{ marginBottom: "28px" }}>
           <div className="section-title-row">
             <div>
-              <h2>Change Password for Alumni</h2>
+              <h2>Reset Alumni Password</h2>
               <p className="muted">
-                Clear an alumnus's custom password and revert their login password back to their roll number.
+                Reset an alumnus's login password back to their roll number.
               </p>
             </div>
           </div>
@@ -552,9 +540,6 @@ export default function AdminDashboard() {
                     <FaUndo /> {resetLoading ? "Resetting..." : "Reset to Roll Number"}
                   </button>
                 </div>
-                <small className="field-hint" style={{ marginTop: "6px", display: "block" }}>
-                  Clears their custom password in the database. The user can immediately log in with their roll number.
-                </small>
               </div>
             </form>
           </div>
@@ -564,9 +549,6 @@ export default function AdminDashboard() {
           <div className="section-title-row directory-heading">
             <div>
               <h2>All alumni</h2>
-              <p className="muted">
-                Search by name, roll number, company, designation, or branch.
-              </p>
             </div>
             <button
               type="button"
@@ -689,7 +671,7 @@ export default function AdminDashboard() {
                               ? "#047857"
                               : person.linkedin_status === "pending"
                               ? "#1d4ed8"
-                              : "#64748b",
+                              : "#000000",
                         }}
                       >
                         {person.linkedin_status}
@@ -726,7 +708,7 @@ export default function AdminDashboard() {
 
           {filteredAlumni.length > 100 && (
             <p className="table-footnote" style={{ textAlign: "center", marginTop: "12px" }}>
-              Showing top 100 of {filteredAlumni.length} matching alumni. Use the search bar above to narrow down specific names or companies.
+              Showing first 100 of {filteredAlumni.length} matching records.
             </p>
           )}
         </section>

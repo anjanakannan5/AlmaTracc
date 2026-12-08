@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!-- Outer navy badge -->
+  <circle cx="100" cy="100" r="96" fill="#142D4E" />
+  <!-- Gold outer ring -->
+  <circle cx="100" cy="100" r="88" fill="none" stroke="#C5A46D" stroke-width="2.6" />
+  <!-- Gold dotted inner ring -->
+  <circle cx="100" cy="100" r="81.5" fill="none" stroke="#C5A46D" stroke-width="1.6" stroke-dasharray="1.5 5.2" stroke-linecap="round" />
+
+  <!-- Four-point gold star at apex -->
+  <path
+    d="M100 25 Q102.5 39 115 41.5 Q102.5 44 100 58 Q97.5 44 85 41.5 Q97.5 39 100 25 Z"
+    fill="#C5A46D"
+  />
+
+  <!-- Ivory A legs -->
+  <path
+    d="M65 135 L100 57 L135 135"
+    fill="none"
+    stroke="#F7F5F0"
+    stroke-width="12"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Connected network nodes -->
+  <polyline
+    points="73,109 86,121 100,101 114,121 127,109"
+    fill="none"
+    stroke="#C5A46D"
+    stroke-width="3.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="73" cy="109" r="5.5" fill="#C5A46D" />
+  <circle cx="86" cy="121" r="3.6" fill="#C5A46D" />
+  <circle cx="100" cy="101" r="6.8" fill="#C5A46D" />
+  <circle cx="114" cy="121" r="3.6" fill="#C5A46D" />
+  <circle cx="127" cy="109" r="5.5" fill="#C5A46D" />
+
+  <!-- Open book curves -->
+  <path
+    d="M61 151 Q80 144 100 154 Q120 144 139 151"
+    fill="none"
+    stroke="#C5A46D"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M70 162 Q85 156 100 164 Q115 156 130 162"
+    fill="none"
+    stroke="#D9DEE6"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

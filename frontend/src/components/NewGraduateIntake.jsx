@@ -200,9 +200,6 @@ export default function NewGraduateIntake() {
       <div className="section-title-row">
         <div>
           <h2>New Graduates</h2>
-          <p className="muted">
-            Review already-graduated students, then import selected records into the alumni directory.
-          </p>
         </div>
         <button type="button" className="button button-outline" onClick={downloadTemplate}>
           Download CSV template
@@ -255,7 +252,6 @@ export default function NewGraduateIntake() {
       <div className="intake-list-heading">
         <div>
           <h3><FaUsers /> Graduate intake ({records.length})</h3>
-          <p className="muted">Importing creates alumni accounts; matching roll numbers are flagged and not overwritten.</p>
         </div>
         <button type="button" className="button button-primary" disabled={busy || selectedImportable.length === 0} onClick={handleImport}>
           Import selected ({selectedImportable.length})

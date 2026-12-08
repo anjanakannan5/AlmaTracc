@@ -20,21 +20,13 @@ export default function AccountHelp() {
 
       <section className="help-page-content">
         <span className="eyebrow">AMCS ALUMNI NETWORK</span>
-        <h1>{isRecovery ? "Find your roll number" : "Join AlmaTracc"}</h1>
+        <h1>{isRecovery ? "Find your roll number" : "Register your account"}</h1>
 
         <p>
           {isRecovery
-            ? "Roll number recovery will help alumni identify their existing record and verify their identity securely."
-            : "Registration will help you claim your existing alumni record and create your account."}
+            ? "Contact the AMCS administrator to look up your roll number."
+            : "Contact the AMCS administrator to add or activate your alumni record."}
         </p>
-
-        <div className="help-notice">
-          <strong>{isRecovery ? "Recovery setup pending" : "Registration setup pending"}</strong>
-          <p>
-            This step will be connected to the alumni database
-            and identity-verification process before launch.
-          </p>
-        </div>
 
         <Link to="/login" className="button button-primary">
           Return to sign in

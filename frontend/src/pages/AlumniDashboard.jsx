@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   FaBriefcase,
-  FaCalendarAlt,
   FaCheckCircle,
   FaExternalLinkAlt,
   FaGraduationCap,
@@ -221,11 +220,8 @@ export default function AlumniDashboard({ user }) {
         {loading && <p className="muted">Loading your profile from the cloud...</p>}
         <section className="welcome-panel">
           <div>
-            <span className="eyebrow light-eyebrow">WELCOME TO ALMATRACC</span>
+            <span className="eyebrow light-eyebrow">ALUMNI PORTAL</span>
             <h2>Hello, {profile.firstName || profile.rollNumber}.</h2>
-            <p>
-              Keep your professional journey current and your connection with AMCS alive.
-            </p>
           </div>
           <FaGraduationCap className="welcome-icon" />
         </section>
@@ -240,7 +236,6 @@ export default function AlumniDashboard({ user }) {
           <div className="section-title-row">
             <div>
               <h2>My profile</h2>
-              <p className="muted">Your verified AMCS alumni credentials and professional information</p>
             </div>
             <button
               type="button"
@@ -305,7 +300,6 @@ export default function AlumniDashboard({ user }) {
                 <div className="field">
                   <label htmlFor="rollNumber">Roll number</label>
                   <input id="rollNumber" value={profile.rollNumber} disabled />
-                  <small className="field-hint">Primary key identifier in the AMCS database.</small>
                 </div>
                 <div className="field">
                   <label htmlFor="graduationYear">Graduation year</label>
@@ -327,9 +321,6 @@ export default function AlumniDashboard({ user }) {
 
               <div className="form-divider" id="professional">
                 <h3>Professional details</h3>
-                <p className="muted">
-                  Help the department keep your career information up to date.
-                </p>
               </div>
 
               <div className="form-grid">
@@ -419,7 +410,7 @@ export default function AlumniDashboard({ user }) {
             <div>
               <h2>Account Security & Password</h2>
               <p className="muted">
-                Your initial password is your roll number (<code>{profile.rollNumber}</code>). You can change it below anytime.
+                Default password is your roll number (<code>{profile.rollNumber}</code>).
               </p>
             </div>
           </div>
@@ -453,10 +444,9 @@ export default function AlumniDashboard({ user }) {
                     type="password"
                     value={passwordForm.currentPassword}
                     onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                    placeholder="Current password (or roll number if default)"
+                    placeholder="Current password (or roll number)"
                     required
                   />
-                  <small className="field-hint">If this is your first time, enter your Roll Number.</small>
                 </div>
 
                 <div className="field">
@@ -496,16 +486,6 @@ export default function AlumniDashboard({ user }) {
                 </button>
               </div>
             </form>
-          </div>
-        </section>
-
-        <section className="update-note">
-          <FaCalendarAlt />
-          <div>
-            <strong>Keep your profile current</strong>
-            <p>
-              Your professional milestones help students find mentors and keep the AMCS network strong.
-            </p>
           </div>
         </section>
 
