@@ -7,7 +7,7 @@ const { spawn } = require("child_process");
 
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
-const { db, pool, initializeDatabase, verifyPassword, getDatabaseMode } = require("./database");
+const { db, pool, initializeDatabase, hashPassword, verifyPassword, getDatabaseMode } = require("./database");
 const newGraduatesRouter = require("./routes/newGraduates");
 
 const app = express();
@@ -73,7 +73,7 @@ app.use((req, res, next) => {
 const postgresSessionStore = new PgSession({
   pool,
   tableName: "user_sessions",
-  createTableIfMissing: true,
+  createTableIfMissing: false,
 });
 const memorySessionStore = new session.MemoryStore();
 
@@ -391,6 +391,29 @@ app.put("/api/alumni/:rollNumber", requireAlumnus, async (req, res) => {
   }
 });
 
+async function verifyAlumniPassword(alumnus, enteredPassword) {
+  const storedPassword = (alumnus.password || "").trim();
+  if (!storedPassword) {
+    return {
+      valid: enteredPassword.toUpperCase() === alumnus.roll_number.trim().toUpperCase(),
+      needsHashUpgrade: false,
+    };
+  }
+
+  if (storedPassword.startsWith("scrypt$")) {
+    return {
+      valid: await verifyPassword(enteredPassword, storedPassword),
+      needsHashUpgrade: false,
+    };
+  }
+
+  // Support legacy plaintext passwords and flag them for scrypt migration on login.
+  return {
+    valid: enteredPassword === storedPassword,
+    needsHashUpgrade: true,
+  };
+}
+
 // 6. Authentication endpoint
 app.post("/api/auth/login", async (req, res) => {
   try {
@@ -458,22 +481,26 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     // Password validation:
-    // If alumnus has a custom saved password, check against it.
+    // If alumnus has a custom saved password, verify its scrypt hash (or upgrade legacy plaintext).
     // Otherwise, default password is their roll_number (case-insensitive for convenience).
     const enteredPassword = password.trim();
-    let isValidPassword = false;
-
-    if (alumnus.password && alumnus.password.trim() !== "") {
-      isValidPassword = (enteredPassword === alumnus.password.trim());
-    } else {
-      isValidPassword = (enteredPassword.toUpperCase() === alumnus.roll_number.trim().toUpperCase());
-    }
+    const { valid: isValidPassword, needsHashUpgrade } = await verifyAlumniPassword(alumnus, enteredPassword);
 
     if (!isValidPassword) {
       return res.status(401).json({
         success: false,
         error: "Incorrect password. Default password is your roll number (e.g. " + alumnus.roll_number + ").",
       });
+    }
+
+    if (needsHashUpgrade) {
+      const passwordHash = await hashPassword(enteredPassword);
+      await db.prepare(`
+        UPDATE alumni
+        SET password = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE UPPER(roll_number) = ?
+      `).run(passwordHash, alumnus.roll_number.trim().toUpperCase());
     }
 
     await regenerateSession(req);
@@ -530,12 +557,7 @@ app.post("/api/alumni/:rollNumber/change-password", requireAlumnus, async (req, 
 
     // Verify current password
     const enteredCurrent = currentPassword.trim();
-    let isCurrentValid = false;
-    if (alumnus.password && alumnus.password.trim() !== "") {
-      isCurrentValid = (enteredCurrent === alumnus.password.trim());
-    } else {
-      isCurrentValid = (enteredCurrent.toUpperCase() === alumnus.roll_number.trim().toUpperCase());
-    }
+    const { valid: isCurrentValid } = await verifyAlumniPassword(alumnus, enteredCurrent);
 
     if (!isCurrentValid) {
       return res.status(400).json({
@@ -544,13 +566,15 @@ app.post("/api/alumni/:rollNumber/change-password", requireAlumnus, async (req, 
       });
     }
 
-    // Update password in PostgreSQL
+    const passwordHash = await hashPassword(newPassword.trim());
+
+    // Update hashed password in PostgreSQL
     await db.prepare(`
       UPDATE alumni
       SET password = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE UPPER(roll_number) = ?
-    `).run(newPassword.trim(), roll);
+    `).run(passwordHash, roll);
 
     res.json({
       success: true,
@@ -688,6 +712,15 @@ app.post("/api/admin/enrich", requireAdmin, (req, res) => {
     if (!res.writableEnded && !py.killed) {
       py.kill();
     }
+  });
+});
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  console.error("Unhandled API error:", err);
+  res.status(err.status || 500).json({
+    success: false,
+    error: err.message || "Internal server error.",
   });
 });
 

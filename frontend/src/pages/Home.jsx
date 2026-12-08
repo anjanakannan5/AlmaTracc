@@ -5,7 +5,6 @@ import {
   FaBriefcase,
   FaLink,
   FaUsers,
-  FaGraduationCap,
 } from "react-icons/fa";
 import Navbar from "../components/Navbar";
 
@@ -54,7 +53,7 @@ export default function Home() {
                 borderRadius: "30px",
                 marginBottom: "20px",
                 fontSize: "0.85rem",
-                color: "#475569"
+                color: "#000000"
               }}>
                 <span><strong>{stats.total.toLocaleString()}</strong> Alumni</span>
                 <span>•</span>
@@ -67,13 +66,9 @@ export default function Home() {
                 Access your account <FaArrowRight />
               </Link>
               <a href="#about" className="text-link">
-                Learn about AlmaTracc
+                About AlmaTracc
               </a>
             </div>
-
-            <p className="hero-note">
-              An alumni network for every graduating generation.
-            </p>
           </div>
 
           <div className="hero-art" aria-label="Alumni network illustration">
@@ -107,40 +102,27 @@ export default function Home() {
 
         <section className="about-section" id="about">
           <div className="section-heading">
-            <span className="eyebrow">WHY ALMATRACC</span>
-            <h2>Where your journey stays connected.</h2>
-            <p>
-              A shared space to keep track of our alumni community
-              and the professional paths each graduate takes.
-            </p>
+            <span className="eyebrow">ALMATRACC</span>
+            <h2>AMCS Alumni Portal</h2>
           </div>
 
           <div className="feature-grid">
             <article className="feature">
               <span className="feature-icon"><FaUsers /></span>
-              <h3>One alumni directory</h3>
-              <p>
-                Bring alumni records from different graduating
-                years into one organized directory.
-              </p>
+              <h3>Alumni directory</h3>
+              <p>Search alumni records across graduating batches.</p>
             </article>
 
             <article className="feature">
               <span className="feature-icon"><FaBriefcase /></span>
-              <h3>Professional journeys</h3>
-              <p>
-                Keep company, designation, and work location
-                information up to date.
-              </p>
+              <h3>Career profiles</h3>
+              <p>Update your company, designation, and location.</p>
             </article>
 
             <article className="feature">
               <span className="feature-icon"><FaLink /></span>
-              <h3>Meaningful connections</h3>
-              <p>
-                Maintain professional links and a lasting
-                connection with the AMCS community.
-              </p>
+              <h3>LinkedIn links</h3>
+              <p>Keep LinkedIn profiles linked to alumni records.</p>
             </article>
           </div>
         </section>
@@ -149,7 +131,6 @@ export default function Home() {
       <footer className="site-footer">
         <Link to="/" className="footer-brand">AlmaTracc</Link>
         <span>AMCS Alumni Network</span>
-        <span>Connecting generations.</span>
       </footer>
     </div>
   );
