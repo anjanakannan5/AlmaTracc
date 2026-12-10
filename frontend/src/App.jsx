@@ -13,7 +13,9 @@ export default function App() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<AccountHelp />} />
+      <Route path="/register/verify" element={<AccountHelp />} />
       <Route path="/forgot-roll-number" element={<AccountHelp />} />
+      <Route path="/reset-password" element={<AccountHelp />} />
       <Route
         path="/alumni"
         element={<ProtectedRoute role="alumni">{(user) => <AlumniDashboard user={user} />}</ProtectedRoute>}

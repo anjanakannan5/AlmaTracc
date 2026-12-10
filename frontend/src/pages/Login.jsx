@@ -40,7 +40,7 @@ export default function Login() {
         if (res.ok && data.success) {
           navigate("/alumni");
         } else {
-          setError(data.error || "Login failed. Default password is your roll number (e.g. 97MW01).");
+          setError(data.error || "Login failed. Please check your credentials.");
         }
       }
     } catch {
@@ -93,6 +93,20 @@ export default function Login() {
             </button>
           </div>
 
+          {role === "alumni" && (
+            <>
+              <button
+                type="button"
+                className="google-signin-button"
+                onClick={() => setError("Google sign-in is available after Google authentication is configured.")}
+              >
+                <span className="google-mark" aria-hidden="true">G</span>
+                Continue with Google
+              </button>
+              <div className="auth-divider"><span>or use your roll number</span></div>
+            </>
+          )}
+
           {error && (
             <div style={{
               background: "#fee2e2",
@@ -122,11 +136,7 @@ export default function Login() {
 
             <div className="label-row">
               <label htmlFor="password">Password</label>
-              <Link to="/login" className="small-link"
-                onClick={(event) => {
-                  event.preventDefault();
-                  window.alert("Your default password is your Roll Number (e.g. 97MW01). If you changed it and forgot it, contact the administrator.");
-                }}>
+              <Link to="/forgot-roll-number" className="small-link">
                 Forgot password?
               </Link>
             </div>
@@ -135,14 +145,9 @@ export default function Login() {
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder={role === "admin" ? "Enter admin password" : "Default password is your roll number"}
+              placeholder={role === "admin" ? "Enter admin password" : "Enter your password"}
               required={role === "alumni"}
             />
-            {role === "alumni" && (
-              <small style={{ color: "#000000", marginTop: "-4px", marginBottom: "8px", display: "block", fontSize: "0.8rem" }}>
-                Default password is your roll number (e.g. <code>97MW01</code>).
-              </small>
-            )}
 
             <button type="submit" className="button button-primary full-width" disabled={loading}>
               {loading ? "Signing in..." : "Sign in"}
@@ -152,15 +157,9 @@ export default function Login() {
           {role === "alumni" && (
             <div className="auth-help">
               <p>New to AlmaTracc?</p>
-              <Link to="/register" className="small-link">
+              <Link to="/register" className="auth-register-link">
                 Register your alumni account
               </Link>
-              <p className="forgot-roll">
-                Don't remember your roll number?{" "}
-                <Link to="/forgot-roll-number" className="small-link">
-                  Find your roll number
-                </Link>
-              </p>
             </div>
           )}
         </div>
