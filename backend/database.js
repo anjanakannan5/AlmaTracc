@@ -178,6 +178,13 @@ async function initializeDatabase() {
 
   console.log("Connected to PostgreSQL and verified database schema.");
   } catch (error) {
+    if (process.env.NODE_ENV !== "development") {
+      throw new Error(
+        `PostgreSQL initialization failed; SQLite fallback is disabled unless NODE_ENV=development. ${error.message}`,
+        { cause: error }
+      );
+    }
+
     const sqlitePath = path.join(__dirname, "almatracc.db");
     if (!fs.existsSync(sqlitePath)) {
       throw error;

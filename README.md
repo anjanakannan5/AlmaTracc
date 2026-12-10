@@ -49,6 +49,10 @@ the app locally, its API connects over the internet to the hosted database using
 environment settings. Copy `backend/.env.example` to `backend/.env` for local
 development and set `DATABASE_URL` to the hosted database's connection string,
 `ENRICH_API_KEY` if using LinkedIn enrichment, and the session settings below.
+Set `NODE_ENV=development` locally if you want the optional SQLite fallback when
+PostgreSQL is unavailable. The fallback is disabled unless the environment is
+explicitly `development`; production startup fails instead of serving local
+SQLite data when PostgreSQL cannot be reached.
 On the first startup with an empty admin table, the app creates an admin account
 in PostgreSQL. For local development its default username/password are
 `admin` / `admin123`; set `ADMIN_USERNAME` and `ADMIN_PASSWORD` before that
