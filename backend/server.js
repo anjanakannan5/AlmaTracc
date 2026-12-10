@@ -4,6 +4,8 @@ const session = require("express-session");
 const PgSession = require("connect-pg-simple")(session);
 const path = require("path");
 const { spawn } = require("child_process");
+const { randomBytes, createHash } = require("crypto");
+const nodemailer = require("nodemailer");
 
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
@@ -28,15 +30,70 @@ function isAllowedOrigin(origin) {
   }
 }
 
-function isLoopbackAddress(address) {
-  return address === "::1"
-    || address === "127.0.0.1"
-    || address === "::ffff:127.0.0.1";
+const attemptWindows = new Map();
+
+function isRateLimited(key, limit = 5, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const attempts = (attemptWindows.get(key) || []).filter((timestamp) => now - timestamp < windowMs);
+  if (attempts.length >= limit) {
+    attemptWindows.set(key, attempts);
+    return true;
+  }
+  attempts.push(now);
+  attemptWindows.set(key, attempts);
+  return false;
+}
+
+function validatePassword(password) {
+  if (!password || password.length < 12) {
+    return "Password must be at least 12 characters long.";
+  }
+  if (/\s{2,}/.test(password)) {
+    return "Password contains invalid whitespace.";
+  }
+  return null;
+}
+
+function hashToken(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function createMailTransport() {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_FROM) return null;
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: String(process.env.SMTP_SECURE || "false") === "true",
+    auth: process.env.SMTP_USER ? {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    } : undefined,
+  });
+}
+
+async function sendAccountEmail(to, subject, text, html) {
+  const transport = createMailTransport();
+  if (!transport) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Email delivery is not configured.");
+    }
+    console.warn(`[development email] ${to}: ${text}`);
+    return false;
+  }
+  await transport.sendMail({
+    from: process.env.SMTP_FROM,
+    to,
+    subject,
+    text,
+    html,
+  });
+  return true;
 }
 
 if (process.env.NODE_ENV === "production"
-  && (!sessionSecret || !process.env.FRONTEND_ORIGIN || !process.env.ADMIN_PASSWORD)) {
-  throw new Error("SESSION_SECRET, FRONTEND_ORIGIN, and ADMIN_PASSWORD must be configured in production.");
+  && (!sessionSecret || !process.env.FRONTEND_ORIGIN || !process.env.ADMIN_PASSWORD
+    || !process.env.SMTP_HOST || !process.env.SMTP_FROM)) {
+  throw new Error("SESSION_SECRET, FRONTEND_ORIGIN, ADMIN_PASSWORD, SMTP_HOST, and SMTP_FROM must be configured in production.");
 }
 if (!["lax", "none", "strict"].includes(sameSite)) {
   throw new Error("SESSION_COOKIE_SAME_SITE must be lax, none, or strict.");
@@ -117,6 +174,20 @@ app.use(session({
   saveUninitialized: false,
   cookie: sessionCookie,
 }));
+app.get("/api/auth/csrf", (req, res) => {
+  if (!req.session.csrfToken) {
+    req.session.csrfToken = randomBytes(32).toString("hex");
+  }
+  res.json({ csrfToken: req.session.csrfToken });
+});
+app.use((req, res, next) => {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
+  if (req.path.startsWith("/api/auth/csrf")) return next();
+  if (req.headers["x-csrf-token"] !== req.session.csrfToken) {
+    return res.status(403).json({ success: false, error: "Invalid request token." });
+  }
+  next();
+});
 app.use("/api/admin/new-graduates", newGraduatesRouter);
 
 function requireAuth(req, res, next) {
@@ -395,7 +466,7 @@ async function verifyAlumniPassword(alumnus, enteredPassword) {
   const storedPassword = (alumnus.password || "").trim();
   if (!storedPassword) {
     return {
-      valid: enteredPassword.toUpperCase() === alumnus.roll_number.trim().toUpperCase(),
+      valid: false,
       needsHashUpgrade: false,
     };
   }
@@ -414,28 +485,237 @@ async function verifyAlumniPassword(alumnus, enteredPassword) {
   };
 }
 
+// Alumni account registration
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const rollNumber = (req.body.rollNumber || "").trim().toUpperCase();
+    const email = (req.body.email || "").trim().toLowerCase();
+    const password = (req.body.password || "").trim();
+    const confirmPassword = (req.body.confirmPassword || "").trim();
+
+    if (!rollNumber || !email || !password || !confirmPassword) {
+      return res.status(400).json({ success: false, error: "All registration fields are required." });
+    }
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, error: passwordError });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ success: false, error: "Passwords do not match." });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, error: "Enter a valid email address." });
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+    if (isRateLimited(`register:${clientIp}:${rollNumber}`, 5, 60 * 60 * 1000)) {
+      return res.status(429).json({ success: false, error: "Too many registration attempts. Try again later." });
+    }
+
+    const alumnus = await db.prepare(
+      "SELECT * FROM alumni WHERE UPPER(roll_number) = ?"
+    ).get(rollNumber);
+
+    if (!alumnus) {
+      return res.status(201).json({
+        success: true,
+        message: "If this roll number is eligible, a verification email will be sent.",
+      });
+    }
+    if ((alumnus.password || "").trim()) {
+      return res.status(201).json({
+        success: true,
+        message: "If this roll number is eligible, a verification email will be sent.",
+      });
+    }
+
+    const token = randomBytes(32).toString("hex");
+    const tokenHash = hashToken(token);
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const passwordHash = await hashPassword(password);
+
+    await db.prepare(`
+      INSERT INTO account_verification_tokens
+        (roll_number, email, password_hash, token_hash, expires_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(rollNumber, email, passwordHash, tokenHash, expiresAt);
+
+    const verifyUrl = `${frontendOrigin.replace(/\/$/, "")}/register/verify?token=${encodeURIComponent(token)}`;
+    const emailSent = await sendAccountEmail(
+      email,
+      "Verify your AlmaTracc account",
+      `Open this link within 30 minutes to finish registering: ${verifyUrl}`,
+      `<p>Open this link within 30 minutes to finish registering:</p><p><a href="${verifyUrl}">${verifyUrl}</a></p>`
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Verification email sent. Open the link to finish registration.",
+      ...(!emailSent ? { developmentVerificationUrl: verifyUrl } : {}),
+    });
+  } catch (err) {
+    console.error("Error in /api/auth/register:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/auth/verify-registration", async (req, res) => {
+  try {
+    const token = String(req.body.token || "").trim();
+    if (!token) {
+      return res.status(400).json({ success: false, error: "Verification token is required." });
+    }
+
+    const record = await db.prepare(`
+      SELECT roll_number, email, password_hash, expires_at, consumed_at
+      FROM account_verification_tokens
+      WHERE token_hash = ?
+    `).get(hashToken(token));
+
+    if (!record || record.consumed_at) {
+      return res.status(400).json({ success: false, error: "This verification link is invalid or has already been used." });
+    }
+    if (new Date(record.expires_at).getTime() <= Date.now()) {
+      return res.status(400).json({ success: false, error: "This verification link has expired." });
+    }
+
+    const result = await db.prepare(`
+      UPDATE alumni
+      SET email = ?,
+          password = ?,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE UPPER(roll_number) = ?
+        AND (password IS NULL OR TRIM(password) = '')
+    `).run(record.email, record.password_hash, record.roll_number);
+
+    if (result.rowCount !== 1) {
+      return res.status(409).json({ success: false, error: "This alumni account was already registered." });
+    }
+
+    await db.prepare(`
+      UPDATE account_verification_tokens
+      SET consumed_at = CURRENT_TIMESTAMP
+      WHERE token_hash = ?
+    `).run(hashToken(token));
+
+    res.json({ success: true, message: "Email verified and account registered. You can now sign in." });
+  } catch (err) {
+    console.error("Error verifying registration:", err);
+    res.status(500).json({ success: false, error: "Could not verify the account." });
+  }
+});
+
+// Roll-number recovery
+app.post("/api/auth/recover-roll-number", async (req, res) => {
+  try {
+    const rollNumber = (req.body.rollNumber || "").trim().toUpperCase();
+    const email = (req.body.email || "").trim().toLowerCase();
+    const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+    if (isRateLimited(`recover:${clientIp}:${rollNumber}`, 5, 60 * 60 * 1000)) {
+      return res.status(429).json({ success: false, error: "Too many recovery attempts. Try again later." });
+    }
+
+    if (rollNumber && email) {
+      const alumnus = await db.prepare(
+        "SELECT roll_number, email, password FROM alumni WHERE UPPER(roll_number) = ?"
+      ).get(rollNumber);
+      if (alumnus?.email
+        && alumnus.email.trim().toLowerCase() === email
+        && (alumnus.password || "").trim()) {
+        const token = randomBytes(32).toString("hex");
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        await db.prepare(`
+          INSERT INTO account_reset_tokens (roll_number, token_hash, expires_at)
+          VALUES (?, ?, ?)
+        `).run(rollNumber, hashToken(token), expiresAt);
+        const resetUrl = `${frontendOrigin.replace(/\/$/, "")}/reset-password?token=${encodeURIComponent(token)}`;
+        const emailSent = await sendAccountEmail(
+          email,
+          "Reset your AlmaTracc password",
+          `Open this link within 30 minutes to reset your password: ${resetUrl}`,
+          `<p>Open this link within 30 minutes to reset your password:</p><p><a href="${resetUrl}">${resetUrl}</a></p>`
+        );
+        if (!emailSent) {
+          return res.json({
+            success: true,
+            message: "If the account details are valid, a password-reset link will be sent.",
+            developmentResetUrl: resetUrl,
+          });
+        }
+      }
+    }
+
+    res.json({
+      success: true,
+      message: "If the account details are valid, a password-reset link will be sent.",
+    });
+  } catch (err) {
+    console.error("Error in /api/auth/recover-roll-number:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/auth/reset-password", async (req, res) => {
+  try {
+    const token = String(req.body.token || "").trim();
+    const password = String(req.body.password || "").trim();
+    const confirmPassword = String(req.body.confirmPassword || "").trim();
+    const passwordError = validatePassword(password);
+    if (passwordError) return res.status(400).json({ success: false, error: passwordError });
+    if (password !== confirmPassword) {
+      return res.status(400).json({ success: false, error: "Passwords do not match." });
+    }
+    if (!token) return res.status(400).json({ success: false, error: "Reset token is required." });
+
+    const record = await db.prepare(`
+      SELECT roll_number, expires_at, consumed_at
+      FROM account_reset_tokens
+      WHERE token_hash = ?
+    `).get(hashToken(token));
+    if (!record || record.consumed_at) {
+      return res.status(400).json({ success: false, error: "This reset link is invalid or has already been used." });
+    }
+    if (new Date(record.expires_at).getTime() <= Date.now()) {
+      return res.status(400).json({ success: false, error: "This reset link has expired." });
+    }
+
+    const passwordHash = await hashPassword(password);
+    const result = await db.prepare(`
+      UPDATE alumni
+      SET password = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE UPPER(roll_number) = ?
+    `).run(passwordHash, record.roll_number);
+    if (result.rowCount !== 1) {
+      return res.status(404).json({ success: false, error: "Alumni account not found." });
+    }
+
+    await db.prepare(`
+      UPDATE account_reset_tokens
+      SET consumed_at = CURRENT_TIMESTAMP
+      WHERE token_hash = ?
+    `).run(hashToken(token));
+
+    res.json({ success: true, message: "Password reset successfully. You can now sign in." });
+  } catch (err) {
+    console.error("Error resetting password:", err);
+    res.status(500).json({ success: false, error: "Could not reset the password." });
+  }
+});
+
 // 6. Authentication endpoint
 app.post("/api/auth/login", async (req, res) => {
   try {
     const { role, identifier, password } = req.body;
+    const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+    const accountKey = `${role || "unknown"}:${String(identifier || "").trim().toLowerCase()}`;
+    if (isRateLimited(`login-ip:${clientIp}`, 20, 15 * 60 * 1000)
+      || isRateLimited(`login-account:${accountKey}`, 5, 15 * 60 * 1000)) {
+      return res.status(429).json({ success: false, error: "Too many sign-in attempts. Try again later." });
+    }
 
     if (role === "admin") {
       const username = (identifier || "").trim();
       const adminPass = (password || "").trim();
-      const localAdminBypass = process.env.NODE_ENV !== "production"
-        && process.env.ALLOW_INSECURE_ADMIN_LOGIN === "true"
-        && isLoopbackAddress(req.socket.remoteAddress);
-
-      if (localAdminBypass) {
-        await regenerateSession(req);
-        req.session.user = {
-          role: "admin",
-          name: "Local Development Administrator",
-          username: username || "admin",
-        };
-        await saveSession(req);
-        return res.json({ success: true, role: "admin", user: req.session.user });
-      }
 
       if (!username) {
         return res.status(400).json({ success: false, error: "Admin username is required." });
@@ -474,9 +754,9 @@ app.post("/api/auth/login", async (req, res) => {
     ).get(term, term);
 
     if (!alumnus) {
-      return res.status(404).json({
+      return res.status(401).json({
         success: false,
-        error: `No alumni record found with '${identifier}'. Check your roll number (e.g. 97MW01).`,
+        error: "Invalid roll number, email, or password.",
       });
     }
 
@@ -489,7 +769,7 @@ app.post("/api/auth/login", async (req, res) => {
     if (!isValidPassword) {
       return res.status(401).json({
         success: false,
-        error: "Incorrect password. Default password is your roll number (e.g. " + alumnus.roll_number + ").",
+        error: "Incorrect password.",
       });
     }
 
@@ -546,8 +826,9 @@ app.post("/api/alumni/:rollNumber/change-password", requireAlumnus, async (req, 
       return res.status(400).json({ success: false, error: "Current password is required." });
     }
 
-    if (!newPassword || newPassword.trim().length < 4) {
-      return res.status(400).json({ success: false, error: "New password must be at least 4 characters long." });
+    const passwordError = validatePassword(newPassword.trim());
+    if (passwordError) {
+      return res.status(400).json({ success: false, error: passwordError });
     }
 
     const alumnus = await db.prepare("SELECT * FROM alumni WHERE UPPER(roll_number) = ?").get(roll);
@@ -562,7 +843,7 @@ app.post("/api/alumni/:rollNumber/change-password", requireAlumnus, async (req, 
     if (!isCurrentValid) {
       return res.status(400).json({
         success: false,
-        error: "Current password is incorrect. If you haven't changed it before, it is your roll number.",
+        error: "Current password is incorrect.",
       });
     }
 

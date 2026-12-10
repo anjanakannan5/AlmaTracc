@@ -133,8 +133,8 @@ export default function AlumniDashboard({ user }) {
       return;
     }
 
-    if (passwordForm.newPassword.length < 4) {
-      setPasswordStatus({ type: "error", message: "New password must be at least 4 characters long." });
+    if (passwordForm.newPassword.length < 12) {
+      setPasswordStatus({ type: "error", message: "New password must be at least 12 characters long." });
       return;
     }
 
@@ -409,9 +409,6 @@ export default function AlumniDashboard({ user }) {
           <div className="section-title-row">
             <div>
               <h2>Account Security & Password</h2>
-              <p className="muted">
-                Default password is your roll number (<code>{profile.rollNumber}</code>).
-              </p>
             </div>
           </div>
 
@@ -444,7 +441,7 @@ export default function AlumniDashboard({ user }) {
                     type="password"
                     value={passwordForm.currentPassword}
                     onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-                    placeholder="Current password (or roll number)"
+                    placeholder="Enter your current password"
                     required
                   />
                 </div>
@@ -457,7 +454,7 @@ export default function AlumniDashboard({ user }) {
                     type="password"
                     value={passwordForm.newPassword}
                     onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                    placeholder="Enter new password (min. 4 characters)"
+                    placeholder="Enter new password (min. 12 characters)"
                     required
                   />
                 </div>

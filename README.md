@@ -57,12 +57,6 @@ one-way scrypt hash, not plain text. Do not use `admin123` for a public
 production deployment: set a unique, strong `ADMIN_PASSWORD` before creating
 the production admin account.
 
-For local UI development only, you can allow any admin login values by adding
-`ALLOW_INSECURE_ADMIN_LOGIN=true` to `backend/.env`. This bypass is limited to
-requests coming from the local machine and is disabled in production. Never
-enable it for a deployed server. Remove the setting to restore normal admin
-username and password checks.
-
 For production, also set a long, random `SESSION_SECRET`
 and `FRONTEND_ORIGIN` to the deployed frontend's exact origin. Keep these values
 private; `.env` files are ignored by Git. The API creates its alumni and

@@ -157,6 +157,30 @@ async function initializeDatabase() {
       expire TIMESTAMP(6) NOT NULL
     );
     CREATE INDEX IF NOT EXISTS "IDX_user_sessions_expire" ON user_sessions (expire);
+    CREATE TABLE IF NOT EXISTS account_verification_tokens (
+      id SERIAL PRIMARY KEY,
+      roll_number TEXT NOT NULL,
+      email TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      token_hash TEXT UNIQUE NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      consumed_at TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS account_reset_tokens (
+      id SERIAL PRIMARY KEY,
+      roll_number TEXT NOT NULL,
+      token_hash TEXT UNIQUE NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      consumed_at TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_account_verification_expiry
+      ON account_verification_tokens (expires_at);
+    CREATE INDEX IF NOT EXISTS idx_account_reset_expiry
+      ON account_reset_tokens (expires_at);
+    ALTER TABLE account_verification_tokens
+      ALTER COLUMN expires_at TYPE TIMESTAMPTZ USING expires_at AT TIME ZONE 'UTC';
+    ALTER TABLE account_reset_tokens
+      ALTER COLUMN expires_at TYPE TIMESTAMPTZ USING expires_at AT TIME ZONE 'UTC';
   `);
 
   const { count } = (await pool.query("SELECT COUNT(*)::int AS count FROM admin_users")).rows[0];
@@ -166,6 +190,9 @@ async function initializeDatabase() {
       || (process.env.NODE_ENV === "production" ? "" : "admin123");
     if (!password) {
       throw new Error("Set ADMIN_PASSWORD before creating the first production admin account.");
+    }
+    if (process.env.NODE_ENV === "production" && password.length < 12) {
+      throw new Error("ADMIN_PASSWORD must be at least 12 characters long in production.");
     }
     await pool.query(
       `INSERT INTO admin_users (username, password_hash)
@@ -197,6 +224,22 @@ async function initializeDatabase() {
         expire INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_user_sessions_expire ON user_sessions(expire);
+      CREATE TABLE IF NOT EXISTS account_verification_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        roll_number TEXT NOT NULL,
+        email TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        token_hash TEXT UNIQUE NOT NULL,
+        expires_at TEXT NOT NULL,
+        consumed_at TEXT
+      );
+      CREATE TABLE IF NOT EXISTS account_reset_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        roll_number TEXT NOT NULL,
+        token_hash TEXT UNIQUE NOT NULL,
+        expires_at TEXT NOT NULL,
+        consumed_at TEXT
+      );
     `);
     const adminCount = sqliteDb.prepare("SELECT COUNT(*) AS count FROM admin_users").get();
     if (Number(adminCount.count) === 0) {
