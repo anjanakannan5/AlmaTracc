@@ -122,7 +122,7 @@ export default function Login() {
 
             <div className="label-row">
               <label htmlFor="password">Password</label>
-              <Link to="/forgot-roll-number" className="small-link">
+              <Link to="/forgot-password" className="small-link">
                 Forgot password?
               </Link>
             </div>

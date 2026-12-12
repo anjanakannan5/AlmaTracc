@@ -58,6 +58,14 @@ function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
 }
 
+function normalizeLookupText(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ");
+}
+
 function createMailTransport() {
   if (!process.env.SMTP_HOST || !process.env.SMTP_FROM) return null;
   return nodemailer.createTransport({
@@ -605,7 +613,7 @@ app.post("/api/auth/verify-registration", async (req, res) => {
   }
 });
 
-// Roll-number recovery
+// Password recovery
 app.post("/api/auth/recover-roll-number", async (req, res) => {
   try {
     const rollNumber = (req.body.rollNumber || "").trim().toUpperCase();
@@ -651,6 +659,60 @@ app.post("/api/auth/recover-roll-number", async (req, res) => {
     });
   } catch (err) {
     console.error("Error in /api/auth/recover-roll-number:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Find a forgotten roll number
+app.post("/api/auth/find-roll-number", async (req, res) => {
+  try {
+    const fullName = (req.body.fullName || "").trim();
+    const email = (req.body.email || "").trim().toLowerCase();
+    const yearOfPassing = Number(req.body.yearOfPassing);
+    const branch = (req.body.branch || "").trim();
+    const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+    if (isRateLimited(`find-roll:${clientIp}:${email}`, 5, 60 * 60 * 1000)) {
+      return res.status(429).json({ success: false, error: "Too many recovery attempts. Try again later." });
+    }
+
+    if (fullName && email && yearOfPassing && branch) {
+      const alumni = await db.prepare(
+        `SELECT roll_number, first_name, middle_name, last_name,
+                year_of_passing, branch, password
+         FROM alumni
+         WHERE year_of_passing = ?
+           AND LOWER(TRIM(branch)) = LOWER(?)
+           AND (password IS NULL OR TRIM(password) = '')`
+      ).all(yearOfPassing, branch);
+      const alumnus = alumni.find((candidate) => {
+        const candidateName = [
+          candidate.first_name,
+          candidate.middle_name,
+          candidate.last_name,
+        ].filter(Boolean).join(" ");
+        return normalizeLookupText(candidateName) === normalizeLookupText(fullName);
+      });
+      const alumniFullName = [
+        alumnus?.first_name,
+        alumnus?.middle_name,
+        alumnus?.last_name,
+      ].filter(Boolean).join(" ");
+      if (alumnus && normalizeLookupText(alumniFullName) === normalizeLookupText(fullName)) {
+        await sendAccountEmail(
+          email,
+          "Your AlmaTracc roll number",
+          `Your AlmaTracc roll number is ${alumnus.roll_number}.`,
+          `<p>Your AlmaTracc roll number is <strong>${alumnus.roll_number}</strong>.</p>`
+        );
+      }
+    }
+
+    res.json({
+      success: true,
+      message: "If an account exists for this email, your roll number will be sent.",
+    });
+  } catch (err) {
+    console.error("Error in /api/auth/find-roll-number:", err);
     res.status(500).json({ success: false, error: err.message });
   }
 });

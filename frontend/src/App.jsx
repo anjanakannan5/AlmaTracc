@@ -14,7 +14,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<AccountHelp key="register" />} />
       <Route path="/register/verify" element={<AccountHelp key="verify" />} />
-      <Route path="/forgot-roll-number" element={<AccountHelp key="recovery" />} />
+      <Route path="/forgot-roll-number" element={<AccountHelp key="find-roll-number" />} />
+      <Route path="/forgot-password" element={<AccountHelp key="recovery" />} />
       <Route path="/reset-password" element={<AccountHelp key="reset" />} />
       <Route
         path="/alumni"

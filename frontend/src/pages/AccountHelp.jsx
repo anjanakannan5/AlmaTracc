@@ -5,18 +5,32 @@ import { FaArrowLeft, FaEnvelope } from "react-icons/fa";
 import BrandLogo from "../components/BrandLogo";
 import { apiFetch } from "../api";
 
+const currentYear = new Date().getFullYear();
+const passingYears = Array.from(
+  { length: currentYear - 1950 + 6 },
+  (_, index) => currentYear + 5 - index
+);
+const branchOptions = [
+  "Data Science",
+  "MSc Software Systems",
+  "MSc Cyber Security",
+  "Software Engineering",
+  "Theoretical Computer Science",
+];
+
 export default function AccountHelp() {
   const { pathname, search } = useLocation();
   const token = new URLSearchParams(search).get("token") || "";
-  const isRecovery = pathname === "/forgot-roll-number";
+  const isFindRollNumber = pathname === "/forgot-roll-number";
+  const isRecovery = pathname === "/forgot-password";
   const isReset = pathname === "/reset-password";
   const isVerify = pathname === "/register/verify";
   const [form, setForm] = useState({
     rollNumber: "",
-    firstName: "",
-    lastName: "",
+    fullName: "",
     email: "",
     yearOfPassing: "",
+    branch: "",
     password: "",
     confirmPassword: "",
   });
@@ -50,7 +64,15 @@ export default function AccountHelp() {
         password: form.password,
         confirmPassword: form.confirmPassword,
       };
-      if (isRecovery) {
+      if (isFindRollNumber) {
+        endpoint = "/api/auth/find-roll-number";
+        body = {
+          fullName: form.fullName,
+          email: form.email,
+          yearOfPassing: form.yearOfPassing,
+          branch: form.branch,
+        };
+      } else if (isRecovery) {
         endpoint = "/api/auth/recover-roll-number";
         body = { rollNumber: form.rollNumber, email: form.email };
       } else if (isReset) {
@@ -100,7 +122,9 @@ export default function AccountHelp() {
       <section className="help-page-content">
         <span className="eyebrow">AMCS ALUMNI NETWORK</span>
         <h1>
-          {isVerify
+          {isFindRollNumber
+            ? "Find your roll number"
+            : isVerify
             ? "Verify your account"
             : isReset
               ? "Reset password"
@@ -110,7 +134,9 @@ export default function AccountHelp() {
         </h1>
 
         <p>
-          {isVerify
+          {isFindRollNumber
+            ? "Enter the details linked to your alumni account."
+            : isVerify
             ? "Confirm the verification link to activate your account."
             : isReset
               ? "Choose a strong replacement password."
@@ -142,6 +168,48 @@ export default function AccountHelp() {
           {isVerify ? (
             <>
               <p>Click verify to complete account activation.</p>
+            </>
+          ) : isFindRollNumber ? (
+            <>
+              <label htmlFor="fullName">Full name</label>
+              <input
+                id="fullName"
+                name="fullName"
+                value={form.fullName}
+                onChange={updateField}
+                required
+              />
+
+              <label htmlFor="email">Email address</label>
+              <input id="email" name="email" type="email" value={form.email} onChange={updateField} required />
+
+              <label htmlFor="yearOfPassing">Year of passing</label>
+              <select
+                id="yearOfPassing"
+                name="yearOfPassing"
+                value={form.yearOfPassing}
+                onChange={updateField}
+                required
+              >
+                <option value="">Select year</option>
+                {passingYears.map((year) => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
+
+              <label htmlFor="branch">Branch</label>
+              <select
+                id="branch"
+                name="branch"
+                value={form.branch}
+                onChange={updateField}
+                required
+              >
+                <option value="">Select branch</option>
+                {branchOptions.map((branch) => (
+                  <option key={branch} value={branch}>{branch}</option>
+                ))}
+              </select>
             </>
           ) : isRecovery ? (
             <>
@@ -223,7 +291,9 @@ export default function AccountHelp() {
           <button type="submit" className="button button-primary full-width" disabled={loading}>
             {loading
               ? "Please wait..."
-              : isVerify
+              : isFindRollNumber
+                ? "Send roll number"
+                : isVerify
                 ? "Verify account"
                 : isReset
                   ? "Reset password"
@@ -237,6 +307,14 @@ export default function AccountHelp() {
           Return to sign in
         </Link>
 
+        {!isRecovery && !isVerify && !isReset && !isFindRollNumber && (
+          <p className="help-recovery-link">
+            Forgot your roll number?{" "}
+            <Link to="/forgot-roll-number" className="small-link">
+              Find it
+            </Link>
+          </p>
+        )}
       </section>
     </main>
   );
