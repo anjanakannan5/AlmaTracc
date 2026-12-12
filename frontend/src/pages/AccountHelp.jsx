@@ -237,14 +237,6 @@ export default function AccountHelp() {
           Return to sign in
         </Link>
 
-        {!isRecovery && !isVerify && !isReset && (
-          <p className="help-recovery-link">
-            Forgot your password?{" "}
-            <Link to="/forgot-roll-number" className="small-link">
-              Reset password
-            </Link>
-          </p>
-        )}
       </section>
     </main>
   );
