@@ -93,20 +93,6 @@ export default function Login() {
             </button>
           </div>
 
-          {role === "alumni" && (
-            <>
-              <button
-                type="button"
-                className="google-signin-button"
-                onClick={() => setError("Google sign-in is available after Google authentication is configured.")}
-              >
-                <span className="google-mark" aria-hidden="true">G</span>
-                Continue with Google
-              </button>
-              <div className="auth-divider"><span>or use your roll number</span></div>
-            </>
-          )}
-
           {error && (
             <div style={{
               background: "#fee2e2",
@@ -123,7 +109,7 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="form-stack">
             <label htmlFor="identifier">
-              {role === "alumni" ? "Roll number or email" : "Admin username"}
+              {role === "alumni" ? "Roll number" : "Admin username"}
             </label>
             <input
               id="identifier"

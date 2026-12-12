@@ -689,62 +689,6 @@ p {
   color: white;
 }
 
-.google-signin-button {
-  width: 100%;
-  min-height: 44px;
-  margin-bottom: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border: 1px solid #bfc6cf;
-  border-radius: 5px;
-  background: white;
-  color: #202124;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.google-signin-button:hover {
-  background: #f8fafc;
-  border-color: #9aa4b2;
-}
-
-.google-mark {
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #4285f4;
-  font-family: Arial, sans-serif;
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.auth-divider {
-  margin: 2px 0 18px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  background: var(--border);
-}
-
-.auth-divider span {
-  white-space: nowrap;
-}
-
 .secure-note {
   margin-top: 22px;
   display: flex;

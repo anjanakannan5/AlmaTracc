@@ -739,10 +739,10 @@ app.post("/api/auth/login", async (req, res) => {
       });
     }
 
-    // Alumni authentication: search by roll number or email
+    // Alumni authentication: search by roll number
     const term = (identifier || "").trim().toUpperCase();
     if (!term) {
-      return res.status(400).json({ success: false, error: "Roll number or registered email is required." });
+      return res.status(400).json({ success: false, error: "Roll number is required." });
     }
 
     if (!password || !password.trim()) {
@@ -750,13 +750,13 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     const alumnus = await db.prepare(
-      "SELECT * FROM alumni WHERE UPPER(roll_number) = ? OR UPPER(COALESCE(email, '')) = ?"
-    ).get(term, term);
+      "SELECT * FROM alumni WHERE UPPER(roll_number) = ?"
+    ).get(term);
 
     if (!alumnus) {
       return res.status(401).json({
         success: false,
-        error: "Invalid roll number, email, or password.",
+        error: "Invalid roll number or password.",
       });
     }
 
