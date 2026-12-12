@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { FaArrowLeft } from "react-icons/fa";
+import { FaArrowLeft, FaEnvelope } from "react-icons/fa";
 import BrandLogo from "../components/BrandLogo";
 import { apiFetch } from "../api";
 
@@ -22,6 +22,16 @@ export default function AccountHelp() {
   });
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  function getStatusParts(message) {
+    const periodIndex = message.indexOf(".");
+    if (periodIndex === -1) return { title: message, description: "" };
+
+    return {
+      title: message.slice(0, periodIndex).trim(),
+      description: message.slice(periodIndex + 1).trim(),
+    };
+  }
 
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -59,9 +69,10 @@ export default function AccountHelp() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Unable to complete the request.");
       }
+      const statusParts = getStatusParts(data.message || "Request completed successfully.");
       setStatus({
         type: "success",
-        message: data.message || "Request completed successfully.",
+        ...statusParts,
         link: data.developmentVerificationUrl || data.developmentResetUrl || null,
       });
       if (!isRecovery) setForm((current) => ({ ...current, password: "", confirmPassword: "" }));
@@ -110,13 +121,20 @@ export default function AccountHelp() {
 
         {status && (
           <div className={`help-status ${status.type}`} role="status">
-            {status.message}
-            {status.link && (
-              <>
-                {" "}
-                <a href={status.link} className="small-link">Open development link</a>
-              </>
-            )}
+            {status.type === "success" ? (
+              <div className="help-status-success-layout">
+                <span className="help-status-icon" aria-hidden="true">
+                  <FaEnvelope />
+                </span>
+                <div className="help-status-copy">
+                  <strong>{status.title}</strong>
+                  {status.description && <span>{status.description}</span>}
+                  {status.link && (
+                    <a href={status.link} className="small-link">Open development link</a>
+                  )}
+                </div>
+              </div>
+            ) : status.message}
           </div>
         )}
 

@@ -550,7 +550,7 @@ app.post("/api/auth/register", async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: "Verification email sent. Open the link to finish registration.",
+      message: "Verification email sent. Open the link sent to your inbox to finish registration.",
       ...(!emailSent ? { developmentVerificationUrl: verifyUrl } : {}),
     });
   } catch (err) {

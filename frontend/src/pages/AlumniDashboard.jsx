@@ -210,9 +210,6 @@ export default function AlumniDashboard({ user }) {
             <span className="eyebrow">ALUMNI PORTAL</span>
             <h1>My Dashboard</h1>
           </div>
-          <span className="status-chip" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <FaCheckCircle /> Connected to AlmaTracc DB
-          </span>
         </header>
 
         {profileError && <div className="error-message" role="alert">{profileError}</div>}
