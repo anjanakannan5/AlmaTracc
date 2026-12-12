@@ -10,10 +10,6 @@ import {
   FaUsers,
   FaDatabase,
   FaLinkedin,
-  FaKey,
-  FaUndo,
-  FaCheckCircle,
-  FaExclamationCircle,
   FaPlay,
   FaStop,
 } from "react-icons/fa";
@@ -40,9 +36,6 @@ export default function AdminDashboard() {
   const [company, setCompany] = useState("all");
   const [selectedAlumni, setSelectedAlumni] = useState(null);
   const [dbConnected, setDbConnected] = useState(false);
-  const [resetRollNumber, setResetRollNumber] = useState("");
-  const [resetStatus, setResetStatus] = useState({ type: "", message: "" });
-  const [resetLoading, setResetLoading] = useState(false);
 
   // Enrich state
   const [enrichLimit, setEnrichLimit] = useState(50);
@@ -130,34 +123,6 @@ export default function AdminDashboard() {
       setEnrichRunning(false);
       enrichAbortRef.current = null;
       await loadData();
-    }
-  }
-
-  async function handleResetPassword(e) {
-    if (e) e.preventDefault();
-    const roll = resetRollNumber.trim().toUpperCase();
-    if (!roll) return;
-
-    setResetLoading(true);
-    setResetStatus({ type: "", message: "" });
-
-    try {
-      const res = await apiFetch("/api/admin/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rollNumber: roll }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setResetStatus({ type: "success", message: data.message });
-        setResetRollNumber("");
-      } else {
-        setResetStatus({ type: "error", message: data.error || "Failed to reset password." });
-      }
-    } catch {
-      setResetStatus({ type: "error", message: "Failed to connect to backend server." });
-    } finally {
-      setResetLoading(false);
     }
   }
 
@@ -314,9 +279,6 @@ export default function AdminDashboard() {
           </a>
           <a href="#enrich-linkedin" className="sidebar-link">
             <FaLinkedin /> Enrich LinkedIn
-          </a>
-          <a href="#reset-password" className="sidebar-link">
-            <FaKey /> Change Alumni Password
           </a>
         </nav>
 
@@ -486,62 +448,6 @@ export default function AdminDashboard() {
                 <div ref={enrichLogEndRef} />
               </div>
             )}
-          </div>
-        </section>
-
-        <section className="section-block" id="reset-password" style={{ marginBottom: "28px" }}>
-          <div className="section-title-row">
-            <div>
-              <h2>Reset Alumni Password</h2>
-              <p className="muted">
-                Reset an alumnus's login password back to their roll number.
-              </p>
-            </div>
-          </div>
-
-          <div className="profile-card" style={{ maxWidth: "640px" }}>
-            {resetStatus.message && (
-              <div style={{
-                padding: "12px 16px",
-                borderRadius: "6px",
-                marginBottom: "18px",
-                fontSize: "13px",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                background: resetStatus.type === "success" ? "#EAF0E9" : "#FDE8E8",
-                color: resetStatus.type === "success" ? "#426B52" : "#9B1C1C",
-                border: `1px solid ${resetStatus.type === "success" ? "#426B52" : "#F87171"}`
-              }}>
-                {resetStatus.type === "success" ? <FaCheckCircle /> : <FaExclamationCircle />}
-                <span>{resetStatus.message}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleResetPassword}>
-              <div className="field">
-                <label htmlFor="resetRollNumber">Alumnus Roll Number</label>
-                <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
-                  <input
-                    id="resetRollNumber"
-                    type="text"
-                    value={resetRollNumber}
-                    onChange={(e) => setResetRollNumber(e.target.value.toUpperCase())}
-                    placeholder="e.g. 97MW01"
-                    style={{ flex: 1, textTransform: "uppercase" }}
-                    required
-                  />
-                  <button
-                    type="submit"
-                    className="button button-primary"
-                    disabled={resetLoading || !resetRollNumber.trim()}
-                    style={{ whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: "6px" }}
-                  >
-                    <FaUndo /> {resetLoading ? "Resetting..." : "Reset to Roll Number"}
-                  </button>
-                </div>
-              </div>
-            </form>
           </div>
         </section>
 
@@ -799,31 +705,6 @@ export default function AdminDashboard() {
                 </dl>
               </section>
               <div className="detail-actions">
-                <button
-                  type="button"
-                  className="button button-outline full-width"
-                  onClick={async () => {
-                    if (window.confirm(`Reset password for ${selectedAlumni.name} (${selectedAlumni.roll}) back to their roll number?`)) {
-                      try {
-                        const res = await apiFetch("/api/admin/reset-password", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ rollNumber: selectedAlumni.roll }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && data.success) {
-                          alert(data.message);
-                        } else {
-                          alert(data.error || "Failed to reset password.");
-                        }
-                      } catch {
-                        alert("Failed to connect to backend server.");
-                      }
-                    }
-                  }}
-                >
-                  <FaKey /> Reset Password to Roll Number
-                </button>
                 <button
                   type="button"
                   className="button button-primary full-width"
