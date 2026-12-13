@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FaArrowLeft, FaEnvelope } from "react-icons/fa";
 import BrandLogo from "../components/BrandLogo";
+import PasswordInput from "../components/PasswordInput";
 import { apiFetch } from "../api";
 
 const currentYear = new Date().getFullYear();
@@ -228,10 +229,9 @@ export default function AccountHelp() {
           ) : isReset ? (
             <>
               <label htmlFor="password">New password</label>
-              <input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 value={form.password}
                 onChange={updateField}
                 minLength="12"
@@ -239,10 +239,9 @@ export default function AccountHelp() {
               />
 
               <label htmlFor="confirmPassword">Confirm new password</label>
-              <input
+              <PasswordInput
                 id="confirmPassword"
                 name="confirmPassword"
-                type="password"
                 value={form.confirmPassword}
                 onChange={updateField}
                 minLength="12"
@@ -265,10 +264,9 @@ export default function AccountHelp() {
               <input id="email" name="email" type="email" value={form.email} onChange={updateField} required />
 
               <label htmlFor="password">New password</label>
-              <input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 value={form.password}
                 onChange={updateField}
                 minLength="12"
@@ -276,10 +274,9 @@ export default function AccountHelp() {
               />
 
               <label htmlFor="confirmPassword">Confirm password</label>
-              <input
+              <PasswordInput
                 id="confirmPassword"
                 name="confirmPassword"
-                type="password"
                 value={form.confirmPassword}
                 onChange={updateField}
                 minLength="12"

@@ -1,12 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   FaBriefcase,
+  FaCamera,
   FaCheckCircle,
   FaExternalLinkAlt,
   FaGraduationCap,
   FaHome,
   FaLinkedin,
+  FaTrashAlt,
+  FaUpload,
   FaUser,
   FaDatabase,
   FaKey,
@@ -15,6 +18,11 @@ import {
 import { apiFetch } from "../api";
 import LogoutButton from "../components/LogoutButton";
 import BrandLogo from "../components/BrandLogo";
+import PasswordInput from "../components/PasswordInput";
+
+const MAX_PROFILE_PICTURE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const ALLOWED_IMAGE_EXT_RE = /\.(png|jpe?g|webp)$/i;
 
 const defaultProfile = {
   firstName: "",
@@ -30,16 +38,41 @@ const defaultProfile = {
   linkedin: "",
   email: "",
   phone: "",
+  profilePicture: "",
 };
+
+function mapAlumnusToProfile(data) {
+  return {
+    firstName: data.first_name || "",
+    lastName: data.last_name || "",
+    initial: data.middle_name || "",
+    rollNumber: data.roll_number || "",
+    graduationYear: String(data.year_of_passing || ""),
+    branch: data.branch || "",
+    jobTitle: data.current_role || "",
+    company: data.current_company || "",
+    city: data.location || "",
+    country: "",
+    linkedin: data.linkedin_url || "",
+    email: data.email || "",
+    phone: data.phone || "",
+    profilePicture: data.profile_picture || "",
+  };
+}
 
 export default function AlumniDashboard({ user }) {
   const [profile, setProfile] = useState(defaultProfile);
+  const [savedProfile, setSavedProfile] = useState(defaultProfile);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState("");
   const [profileError, setProfileError] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState({ type: "", message: "" });
+  const [dragActive, setDragActive] = useState(false);
+  const photoInputRef = useRef(null);
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -55,21 +88,9 @@ export default function AlumniDashboard({ user }) {
         const res = await apiFetch(`/api/alumni/${encodeURIComponent(user.roll_number)}`);
         if (!res.ok) throw new Error("Could not load your profile from the cloud.");
         const data = await res.json();
-        setProfile({
-          firstName: data.first_name || "",
-          lastName: data.last_name || "",
-          initial: data.middle_name || "",
-          rollNumber: data.roll_number,
-          graduationYear: String(data.year_of_passing || ""),
-          branch: data.branch || "",
-          jobTitle: data.current_role || "",
-          company: data.current_company || "",
-          city: data.location || "",
-          country: "",
-          linkedin: data.linkedin_url || "",
-          email: data.email || "",
-          phone: data.phone || "",
-        });
+        const mapped = mapAlumnusToProfile(data);
+        setProfile(mapped);
+        setSavedProfile(mapped);
         setProfileError("");
       } catch (err) {
         setProfileError(err.message);
@@ -87,6 +108,110 @@ export default function AlumniDashboard({ user }) {
       [event.target.name]: event.target.value,
     });
     setSaved(false);
+  }
+
+  function handleStartEdit() {
+    setProfile(savedProfile);
+    setEditing(true);
+    setSaved(false);
+    setSaveError("");
+  }
+
+  function handleCancelEdit() {
+    setProfile(savedProfile);
+    setEditing(false);
+    setSaved(false);
+    setSaveError("");
+  }
+
+  async function uploadProfilePicture(file) {
+    if (!file) return;
+    setPhotoStatus({ type: "", message: "" });
+
+    const mime = (file.type || "").toLowerCase();
+    const validType = ALLOWED_IMAGE_TYPES.has(mime) || ALLOWED_IMAGE_EXT_RE.test(file.name || "");
+    if (!validType) {
+      setPhotoStatus({
+        type: "error",
+        message: "Unsupported file format. Please choose a PNG, JPG, JPEG, or WEBP image.",
+      });
+      return;
+    }
+
+    if (file.size > MAX_PROFILE_PICTURE_BYTES) {
+      setPhotoStatus({
+        type: "error",
+        message: "Image is too large. Maximum allowed size is 2 MB.",
+      });
+      return;
+    }
+
+    setPhotoUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      const res = await apiFetch(
+        `/api/alumni/${encodeURIComponent(profile.rollNumber)}/profile-picture`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Could not upload profile picture.");
+      }
+
+      const nextPicture = data.profile_picture || "";
+      setProfile((prev) => ({ ...prev, profilePicture: nextPicture }));
+      setSavedProfile((prev) => ({ ...prev, profilePicture: nextPicture }));
+      setPhotoStatus({ type: "success", message: data.message || "Profile picture updated." });
+    } catch (err) {
+      setPhotoStatus({
+        type: "error",
+        message: err.message || "Could not upload profile picture.",
+      });
+    } finally {
+      setPhotoUploading(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  }
+
+  async function handleRemoveProfilePicture() {
+    setPhotoStatus({ type: "", message: "" });
+    setPhotoUploading(true);
+    try {
+      const res = await apiFetch(
+        `/api/alumni/${encodeURIComponent(profile.rollNumber)}/profile-picture`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Could not remove profile picture.");
+      }
+      setProfile((prev) => ({ ...prev, profilePicture: "" }));
+      setSavedProfile((prev) => ({ ...prev, profilePicture: "" }));
+      setPhotoStatus({ type: "success", message: data.message || "Profile picture removed." });
+    } catch (err) {
+      setPhotoStatus({
+        type: "error",
+        message: err.message || "Could not remove profile picture.",
+      });
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
+  function handlePhotoFileChange(event) {
+    const file = event.target.files?.[0];
+    if (file) uploadProfilePicture(file);
+  }
+
+  function handlePhotoDrop(event) {
+    event.preventDefault();
+    setDragActive(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) uploadProfilePicture(file);
   }
 
   async function handleSave(event) {
@@ -114,7 +239,10 @@ export default function AlumniDashboard({ user }) {
         const data = await res.json();
         throw new Error(data.error || "Could not save your profile to the cloud.");
       }
-      await res.json();
+      const result = await res.json();
+      const updatedProfile = result.alumnus ? mapAlumnusToProfile(result.alumnus) : profile;
+      setProfile(updatedProfile);
+      setSavedProfile(updatedProfile);
       setSaved(true);
       setEditing(false);
       setSaveStatus("Profile successfully updated in the cloud database!");
@@ -193,7 +321,11 @@ export default function AlumniDashboard({ user }) {
         <div className="sidebar-bottom">
           <div className="sidebar-user">
             <div className="avatar">
-              {profile.firstName ? profile.firstName.charAt(0) : "A"}
+              {profile.profilePicture ? (
+                <img src={profile.profilePicture} alt={fullName} className="avatar-image" />
+              ) : (
+                profile.firstName ? profile.firstName.charAt(0) : "A"
+              )}
             </div>
             <div>
               <strong>{fullName}</strong>
@@ -237,26 +369,87 @@ export default function AlumniDashboard({ user }) {
             <button
               type="button"
               className="button button-outline"
-              onClick={() => {
-                setEditing(!editing);
-                setSaved(false);
-              }}
+              onClick={editing ? handleCancelEdit : handleStartEdit}
             >
               {editing ? "Cancel editing" : "Edit profile"}
             </button>
           </div>
 
           <div className="profile-card">
-            <div className="profile-heading">
-              <div className="profile-avatar">
-                {profile.firstName ? profile.firstName.charAt(0) : "A"}
+            <div
+              className={`profile-heading profile-heading-with-upload${dragActive ? " drag-active" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handlePhotoDrop}
+            >
+              <div className="profile-avatar-wrap">
+                <div className="profile-avatar">
+                  {profile.profilePicture ? (
+                    <img src={profile.profilePicture} alt={fullName} className="avatar-image" />
+                  ) : (
+                    profile.firstName ? profile.firstName.charAt(0) : "A"
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="avatar-camera-btn"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={photoUploading || !profile.rollNumber}
+                  title="Import profile picture from local device"
+                  aria-label="Import profile picture from local device"
+                >
+                  <FaCamera aria-hidden="true" />
+                </button>
               </div>
-              <div>
+              <div className="profile-heading-info">
                 <h3>{fullName}</h3>
                 <p>{profile.jobTitle ? `${profile.jobTitle} ${profile.company ? `at ${profile.company}` : ''}` : "Job title not added"}</p>
                 <span className="muted">
                   Class of {profile.graduationYear} · {profile.branch}
                 </span>
+                <div className="profile-photo-controls">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                    onChange={handlePhotoFileChange}
+                    style={{ display: "none" }}
+                    aria-label="Upload profile picture"
+                  />
+                  <button
+                    type="button"
+                    className="button button-outline button-sm"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={photoUploading || !profile.rollNumber}
+                  >
+                    <FaUpload aria-hidden="true" />
+                    {photoUploading ? "Uploading..." : "Import from local"}
+                  </button>
+                  {profile.profilePicture && (
+                    <button
+                      type="button"
+                      className="button button-outline button-sm button-danger-outline"
+                      onClick={handleRemoveProfilePicture}
+                      disabled={photoUploading}
+                    >
+                      <FaTrashAlt aria-hidden="true" /> Remove photo
+                    </button>
+                  )}
+                  <span className="photo-constraints">
+                    Allowed formats: PNG, JPG, JPEG, WEBP · Max size: 2 MB (or drag &amp; drop here)
+                  </span>
+                </div>
+                {photoStatus.message && (
+                  <div
+                    className={`photo-status-msg ${photoStatus.type}`}
+                    role={photoStatus.type === "error" ? "alert" : "status"}
+                  >
+                    {photoStatus.message}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -386,10 +579,7 @@ export default function AlumniDashboard({ user }) {
                   <button
                     type="button"
                     className="button button-outline"
-                    onClick={() => {
-                      setEditing(false);
-                      setSaved(false);
-                    }}
+                    onClick={handleCancelEdit}
                   >
                     Cancel
                   </button>
@@ -432,10 +622,9 @@ export default function AlumniDashboard({ user }) {
               <div className="form-grid">
                 <div className="field">
                   <label htmlFor="currentPassword">Current password</label>
-                  <input
+                  <PasswordInput
                     id="currentPassword"
                     name="currentPassword"
-                    type="password"
                     value={passwordForm.currentPassword}
                     onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
                     placeholder="Enter your current password"
@@ -445,10 +634,9 @@ export default function AlumniDashboard({ user }) {
 
                 <div className="field">
                   <label htmlFor="newPassword">New password</label>
-                  <input
+                  <PasswordInput
                     id="newPassword"
                     name="newPassword"
-                    type="password"
                     value={passwordForm.newPassword}
                     onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
                     placeholder="Enter new password (min. 12 characters)"
@@ -458,10 +646,9 @@ export default function AlumniDashboard({ user }) {
 
                 <div className="field">
                   <label htmlFor="confirmPassword">Confirm new password</label>
-                  <input
+                  <PasswordInput
                     id="confirmPassword"
                     name="confirmPassword"
-                    type="password"
                     value={passwordForm.confirmPassword}
                     onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
                     placeholder="Re-enter new password"

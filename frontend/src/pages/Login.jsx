@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { FaArrowLeft } from "react-icons/fa";
 import { apiFetch } from "../api";
 import BrandLogo from "../components/BrandLogo";
+import PasswordInput from "../components/PasswordInput";
 
 export default function Login() {
   const [role, setRole] = useState("alumni");
@@ -126,9 +127,8 @@ export default function Login() {
                 Forgot password?
               </Link>
             </div>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder={role === "admin" ? "Enter admin password" : "Enter your password"}

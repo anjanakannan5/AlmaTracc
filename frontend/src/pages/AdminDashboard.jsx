@@ -171,6 +171,22 @@ export default function AdminDashboard() {
     loadData();
   }, [loadData]);
 
+  async function handleSelectAlumni(person) {
+    setSelectedAlumni(person);
+    try {
+      const res = await apiFetch(`/api/alumni/${encodeURIComponent(person.roll)}`);
+      if (!res.ok) return;
+      const detail = await res.json();
+      setSelectedAlumni((current) => (
+        current && current.roll === person.roll
+          ? { ...current, profile_picture: detail.profile_picture || "" }
+          : current
+      ));
+    } catch {
+      // Keep summary details if full profile lookup fails.
+    }
+  }
+
   const years = [
     ...new Set(
       alumni
@@ -587,7 +603,7 @@ export default function AdminDashboard() {
                       <button
                         type="button"
                         className="view-button"
-                        onClick={() => setSelectedAlumni(person)}
+                        onClick={() => handleSelectAlumni(person)}
                       >
                         View
                       </button>
@@ -647,7 +663,15 @@ export default function AdminDashboard() {
               </div>
               <div className="detail-profile">
                 <div className="profile-avatar">
-                  {selectedAlumni.name.charAt(0)}
+                  {selectedAlumni.profile_picture ? (
+                    <img
+                      src={selectedAlumni.profile_picture}
+                      alt={selectedAlumni.name}
+                      className="avatar-image"
+                    />
+                  ) : (
+                    selectedAlumni.name.charAt(0)
+                  )}
                 </div>
                 <div className="detail-profile-copy">
                   <h3>{selectedAlumni.name}</h3>

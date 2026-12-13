@@ -8,10 +8,13 @@ export default function LogoutButton() {
   async function handleLogout() {
     try {
       const response = await apiFetch("/api/auth/logout", { method: "POST" });
-      if (!response.ok) throw new Error("The server could not end your session.");
+      if (!response.ok && response.status !== 401) {
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.error || "The server could not end your session.");
+      }
       navigate("/login", { replace: true });
-    } catch {
-      window.alert("Could not sign out. Please check your connection and try again.");
+    } catch (err) {
+      window.alert(err?.message || "Could not sign out. Please check your connection and try again.");
     }
   }
 

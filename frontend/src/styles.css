@@ -2198,3 +2198,159 @@ p {
     flex-direction: column;
   }
 }
+
+/* Password visibility toggle */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-input-wrap input {
+  width: 100%;
+  padding-right: 40px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.password-toggle-btn:hover {
+  color: var(--navy);
+  background: rgba(20, 45, 78, 0.06);
+}
+
+/* Profile picture upload & avatars */
+.avatar,
+.profile-avatar {
+  overflow: hidden;
+}
+
+.avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-heading-with-upload {
+  align-items: flex-start;
+  padding: 12px;
+  margin: -12px -12px 19px;
+  border: 1px dashed transparent;
+  border-radius: 6px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.profile-heading-with-upload.drag-active {
+  border-color: var(--navy);
+  background: #F6F8FB;
+}
+
+.profile-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.profile-avatar-wrap .profile-avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 24px;
+}
+
+.avatar-camera-btn {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.avatar-camera-btn:hover:not(:disabled) {
+  background: var(--gold-dark);
+}
+
+.avatar-camera-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.profile-heading-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-photo-controls {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.button-sm {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.button-danger-outline {
+  color: #9B1C1C;
+  border-color: #F3C6C6;
+}
+
+.button-danger-outline:hover:not(:disabled) {
+  background: #FEF2F2;
+  border-color: #E5A0A0;
+}
+
+.photo-constraints {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.photo-status-msg {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.photo-status-msg.success {
+  background: #EAF0E9;
+  color: #426B52;
+  border: 1px solid #C6DBC9;
+}
+
+.photo-status-msg.error {
+  background: #FDE8E8;
+  color: #9B1C1C;
+  border: 1px solid #F8B4B4;
+}

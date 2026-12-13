@@ -117,6 +117,7 @@ async function initializeDatabase() {
       data_source TEXT,
       last_enriched_at TIMESTAMP,
       password TEXT,
+      profile_picture TEXT,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS alumni_career_history (
@@ -145,6 +146,7 @@ async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_new_graduate_intake_year
       ON new_graduate_intake (year_of_passing);
     ALTER TABLE alumni ADD COLUMN IF NOT EXISTS password TEXT;
+    ALTER TABLE alumni ADD COLUMN IF NOT EXISTS profile_picture TEXT;
     CREATE TABLE IF NOT EXISTS admin_users (
       id SERIAL PRIMARY KEY,
       username TEXT UNIQUE NOT NULL,
@@ -218,6 +220,11 @@ async function initializeDatabase() {
     }
     sqliteDb = new DatabaseSync(sqlitePath);
     databaseMode = "sqlite";
+    try {
+      sqliteDb.exec("ALTER TABLE alumni ADD COLUMN profile_picture TEXT;");
+    } catch {
+      // Column already exists in local SQLite fallback.
+    }
     sqliteDb.exec(`
       CREATE TABLE IF NOT EXISTS admin_users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

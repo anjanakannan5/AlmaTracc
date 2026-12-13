@@ -5,6 +5,7 @@ const PgSession = require("connect-pg-simple")(session);
 const path = require("path");
 const { spawn } = require("child_process");
 const { randomBytes, createHash } = require("crypto");
+const multer = require("multer");
 const nodemailer = require("nodemailer");
 
 require("dotenv").config({ path: path.join(__dirname, ".env") });
@@ -182,11 +183,58 @@ app.use(session({
   saveUninitialized: false,
   cookie: sessionCookie,
 }));
-app.get("/api/auth/csrf", (req, res) => {
-  if (!req.session.csrfToken) {
-    req.session.csrfToken = randomBytes(32).toString("hex");
+const MAX_PROFILE_PICTURE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_PROFILE_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+function detectProfileImageMime(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
+  if (
+    buffer[0] === 0x89
+    && buffer[1] === 0x50
+    && buffer[2] === 0x4e
+    && buffer[3] === 0x47
+    && buffer[4] === 0x0d
+    && buffer[5] === 0x0a
+    && buffer[6] === 0x1a
+    && buffer[7] === 0x0a
+  ) {
+    return "image/png";
   }
-  res.json({ csrfToken: req.session.csrfToken });
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (buffer.subarray(0, 4).toString("ascii") === "RIFF"
+    && buffer.subarray(8, 12).toString("ascii") === "WEBP") {
+    return "image/webp";
+  }
+  return null;
+}
+
+const profilePictureUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PROFILE_PICTURE_BYTES },
+  fileFilter(req, file, callback) {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const mimeOk = ALLOWED_PROFILE_IMAGE_MIMES.has((file.mimetype || "").toLowerCase());
+    const extOk = [".png", ".jpg", ".jpeg", ".webp"].includes(ext);
+    if (mimeOk || extOk) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error("Only PNG, JPG, JPEG, and WEBP image files are allowed."));
+  },
+});
+
+app.get("/api/auth/csrf", async (req, res, next) => {
+  try {
+    if (!req.session.csrfToken) {
+      req.session.csrfToken = randomBytes(32).toString("hex");
+      await saveSession(req);
+    }
+    res.json({ csrfToken: req.session.csrfToken });
+  } catch (err) {
+    next(err);
+  }
 });
 app.use((req, res, next) => {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
@@ -377,7 +425,7 @@ app.get("/api/alumni/:rollNumber", async (req, res) => {
       `SELECT id, roll_number, first_name, middle_name, last_name, gender,
               year_of_joining, year_of_passing, branch, email, phone, linkedin_url,
               linkedin_status, "current_role", current_company, location, data_source,
-              last_enriched_at, updated_at
+              profile_picture, last_enriched_at, updated_at
        FROM alumni WHERE UPPER(roll_number) = UPPER(?)`
     ).get(req.params.rollNumber);
 
@@ -460,13 +508,86 @@ app.put("/api/alumni/:rollNumber", requireAlumnus, async (req, res) => {
       `SELECT id, roll_number, first_name, middle_name, last_name, gender,
               year_of_joining, year_of_passing, branch, email, phone, linkedin_url,
               linkedin_status, "current_role", current_company, location, data_source,
-              last_enriched_at, updated_at
+              profile_picture, last_enriched_at, updated_at
        FROM alumni WHERE UPPER(roll_number) = ?`
     ).get(roll);
     res.json({ message: "Profile updated successfully", alumnus: updated });
   } catch (err) {
     console.error("Error updating profile:", err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+// 5b. Upload or remove alumnus profile picture
+app.post("/api/alumni/:rollNumber/profile-picture", requireAlumnus, (req, res) => {
+  profilePictureUpload.single("avatar")(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      if (uploadErr.code === "LIMIT_FILE_SIZE") {
+        return res.status(400).json({ success: false, error: "Profile picture must be 2 MB or smaller." });
+      }
+      return res.status(400).json({ success: false, error: uploadErr.message || "Invalid image upload." });
+    }
+
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ success: false, error: "Select a PNG, JPG, JPEG, or WEBP image file to upload." });
+    }
+
+    const detectedMime = detectProfileImageMime(req.file.buffer);
+    if (!detectedMime) {
+      return res.status(400).json({
+        success: false,
+        error: "Unsupported image file. Please upload a valid PNG, JPG, JPEG, or WEBP image.",
+      });
+    }
+
+    try {
+      const roll = req.params.rollNumber.trim().toUpperCase();
+      const dataUrl = `data:${detectedMime};base64,${req.file.buffer.toString("base64")}`;
+      const result = await db.prepare(`
+        UPDATE alumni
+        SET profile_picture = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE UPPER(roll_number) = ?
+      `).run(dataUrl, roll);
+
+      if (result.rowCount === 0) {
+        return res.status(404).json({ success: false, error: "Alumnus not found." });
+      }
+
+      res.json({
+        success: true,
+        message: "Profile picture updated successfully.",
+        profile_picture: dataUrl,
+      });
+    } catch (err) {
+      console.error("Error saving profile picture:", err);
+      res.status(500).json({ success: false, error: "Could not save profile picture." });
+    }
+  });
+});
+
+app.delete("/api/alumni/:rollNumber/profile-picture", requireAlumnus, async (req, res) => {
+  try {
+    const roll = req.params.rollNumber.trim().toUpperCase();
+    const result = await db.prepare(`
+      UPDATE alumni
+      SET profile_picture = NULL,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE UPPER(roll_number) = ?
+    `).run(roll);
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ success: false, error: "Alumnus not found." });
+    }
+
+    res.json({
+      success: true,
+      message: "Profile picture removed.",
+      profile_picture: null,
+    });
+  } catch (err) {
+    console.error("Error removing profile picture:", err);
+    res.status(500).json({ success: false, error: "Could not remove profile picture." });
   }
 });
 
@@ -792,12 +913,14 @@ app.post("/api/auth/login", async (req, res) => {
         return res.status(401).json({ success: false, error: "Invalid admin password." });
       }
       await regenerateSession(req);
+      req.session.csrfToken = randomBytes(32).toString("hex");
       req.session.user = { role: "admin", name: "System Administrator", username: admin.username };
       await saveSession(req);
       return res.json({
         success: true,
         role: "admin",
         user: req.session.user,
+        csrfToken: req.session.csrfToken,
       });
     }
 
@@ -846,6 +969,7 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     await regenerateSession(req);
+    req.session.csrfToken = randomBytes(32).toString("hex");
     req.session.user = {
       role: "alumni",
       roll_number: alumnus.roll_number,
@@ -859,6 +983,7 @@ app.post("/api/auth/login", async (req, res) => {
       success: true,
       role: "alumni",
       user: req.session.user,
+      csrfToken: req.session.csrfToken,
     });
   } catch (err) {
     console.error("Error in /api/auth/login:", err);
